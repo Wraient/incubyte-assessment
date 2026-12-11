@@ -126,18 +126,18 @@ Frontend features call only `lib/api-client`. Full detail in
 - [x] Audit check: direct DB edit of booking price fails HMAC verification
 
 ### Slice 6 — Frontend
-- [ ] Login/register pages wired to API with mapped error messages
-- [ ] Events list with search/filter; Book disabled with reason when sold out/started
-- [ ] Booking dialog with stepper and live total; success refreshes seats
-- [ ] My Bookings page with Cancel; admin screens for event CRUD + add seats
-- [ ] Responsive pass on mobile viewport; loading/empty/error states everywhere
+- [x] Login/register pages wired to API with mapped error messages
+- [x] Events list with search/filter; Book disabled with reason when sold out/started
+- [x] Booking dialog with stepper and live total; success refreshes seats
+- [x] My Bookings page with Cancel; admin screens for event CRUD + add seats
+- [x] Responsive pass on mobile viewport; loading/empty/error states everywhere
 
 ### Slice 7 — Hardening and submission
-- [ ] Coverage report committed; all tests green in CI
-- [ ] Live demo seeded with example events; README with setup, screenshots,
+- [x] Coverage report committed; all tests green in CI
+- [x] Live demo seeded with example events; README with setup, screenshots,
       architecture, decisions, and "My AI Usage" section
-- [ ] `prompts/` contains raw unedited AI exports for every session used
-- [ ] Final check: fresh clone installs, migrates, seeds, runs by README steps
+- [x] `prompts/` contains raw unedited AI exports for every session used
+- [x] Final check: fresh clone installs, migrates, seeds, runs by README steps
 
 ## Testing strategy
 
