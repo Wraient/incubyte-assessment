@@ -106,24 +106,24 @@ Frontend features call only `lib/api-client`. Full detail in
 - [x] Registering with the admin email fails as duplicate
 
 ### Slice 3 — Events admin CRUD + search
-- [ ] Admin-only create/update/delete; non-admin gets 403
-- [ ] Duplicate event code rejected with 409 `code_taken` on create and update
-- [ ] Price create/change appends `event_price_history` in same transaction
-- [ ] Update cannot set seatsAvailable below already-sold tickets (409)
-- [ ] Public upcoming list + search by name/venue/category/date/price
+- [x] Admin-only create/update/delete; non-admin gets 403
+- [x] Duplicate event code rejected with 409 `code_taken` on create and update
+- [x] Price create/change appends `event_price_history` in same transaction
+- [x] Update cannot set seatsAvailable below already-sold tickets (409)
+- [x] Public upcoming list + search by name/venue/category/date/price
 
 ### Slice 4 — Booking core
-- [ ] Book derives price server-side in transaction; client price ignored
-- [ ] Atomic conditional seat decrement; invalid tickets leave seats unchanged
-- [ ] Sold out → 409 `sold_out`; past start → 409 `already_started`
-- [ ] Booking stores priceHistoryId, snapshot, HMAC; totals are exact cents
-- [ ] Concurrency test: two bookings race for last seat, exactly one succeeds
+- [x] Book derives price server-side in transaction; client price ignored
+- [x] Atomic conditional seat decrement; invalid tickets leave seats unchanged
+- [x] Sold out → 409 `sold_out`; past start → 409 `already_started`
+- [x] Booking stores priceHistoryId, snapshot, HMAC; totals are exact cents
+- [x] Concurrency test: two bookings race for last seat, exactly one succeeds
 
 ### Slice 5 — Cancel, my bookings, delete guard
-- [ ] Only owner can cancel (`not_owner` 403); only before event starts
-- [ ] Cancel returns seats exactly once; second cancel → 409 `already_cancelled`
-- [ ] Delete event with confirmed bookings → 409 `has_bookings`
-- [ ] Audit check: direct DB edit of booking price fails HMAC verification
+- [x] Only owner can cancel (`not_owner` 403); only before event starts
+- [x] Cancel returns seats exactly once; second cancel → 409 `already_cancelled`
+- [x] Delete event with confirmed bookings → 409 `has_bookings`
+- [x] Audit check: direct DB edit of booking price fails HMAC verification
 
 ### Slice 6 — Frontend
 - [ ] Login/register pages wired to API with mapped error messages
