@@ -67,7 +67,11 @@ export class BookingsService {
     if (event.startsAt <= this.deps.clock.now()) {
       throw new AppError(409, "already_started", "Event has already started");
     }
-    const cancelled = await this.deps.bookings.cancelAtomic(bookingId, userId);
+    const cancelled = await this.deps.bookings.cancelAtomic(
+      bookingId,
+      userId,
+      this.deps.clock.now(),
+    );
     return this.toDTO(cancelled);
   }
 

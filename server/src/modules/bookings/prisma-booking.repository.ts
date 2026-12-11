@@ -91,7 +91,11 @@ export class PrismaBookingRepository implements BookingRepository {
     });
   }
 
-  async cancelAtomic(id: string, userId: string): Promise<BookingRecord> {
+  async cancelAtomic(
+    id: string,
+    userId: string,
+    now: Date,
+  ): Promise<BookingRecord> {
     return this.prisma.$transaction(async (tx) => {
       const booking = await tx.booking.findUnique({ where: { id } });
       if (!booking) {
@@ -106,7 +110,7 @@ export class PrismaBookingRepository implements BookingRepository {
       if (!event) {
         throw new AppError(404, "event_not_found", "Event not found");
       }
-      if (event.startsAt <= new Date()) {
+      if (event.startsAt <= now) {
         throw new AppError(409, "already_started", "Event has already started");
       }
       const updated = await tx.booking.updateMany({

@@ -45,7 +45,7 @@ export interface BookingRepository {
   createBookingAtomic(command: CreateBookingCommand): Promise<BookingRecord>;
   findById(id: string): Promise<BookingRecord | null>;
   listByUser(userId: string): Promise<BookingRecord[]>;
-  cancelAtomic(id: string, userId: string): Promise<BookingRecord>;
+  cancelAtomic(id: string, userId: string, now: Date): Promise<BookingRecord>;
 }
 
 export interface BookingsServiceDeps {
