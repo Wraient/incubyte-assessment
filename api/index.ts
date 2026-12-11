@@ -1,3 +1,17 @@
-import { createApp } from "../server/src/app";
+import type { IncomingMessage, ServerResponse } from "node:http";
+import { buildApp, type BuiltApp } from "../server/src/composition";
 
-export default createApp();
+let builtPromise: Promise<BuiltApp> | undefined;
+
+export default async function handler(
+  req: IncomingMessage,
+  res: ServerResponse,
+): Promise<void> {
+  builtPromise ??= buildApp();
+  const { app } = await builtPromise;
+  const expressApp = app as unknown as (
+    request: IncomingMessage,
+    response: ServerResponse,
+  ) => void;
+  expressApp(req, res);
+}

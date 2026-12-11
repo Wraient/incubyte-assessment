@@ -1,0 +1,2 @@
+# Please edit here and configure an empty setup:
+provider = "postgresql"

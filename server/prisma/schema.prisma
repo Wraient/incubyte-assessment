@@ -1,0 +1,93 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+enum Role {
+  user
+  admin
+}
+
+enum BookingStatus {
+  confirmed
+  cancelled
+}
+
+model User {
+  id           String   @id @default(uuid()) @db.Uuid
+  email        String   @unique
+  passwordHash String
+  role         Role     @default(user)
+  createdAt    DateTime @default(now())
+
+  createdEvents Event[]              @relation("EventCreator")
+  bookings      Booking[]
+  priceChanges  EventPriceHistory[]  @relation("PriceChangedBy")
+
+  @@map("users")
+}
+
+model Event {
+  id             String   @id @default(uuid()) @db.Uuid
+  code           String   @unique
+  name           String
+  venue          String
+  category       String
+  startsAt       DateTime @db.Timestamptz
+  priceCents     Int
+  capacity       Int
+  seatsAvailable Int
+  createdById    String   @db.Uuid
+  createdBy      User     @relation("EventCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  createdAt      DateTime @default(now())
+
+  priceHistory EventPriceHistory[]
+  bookings     Booking[]
+
+  @@index([startsAt])
+  @@index([category])
+  @@map("events")
+}
+
+model EventPriceHistory {
+  id            String   @id @default(uuid()) @db.Uuid
+  eventId       String   @db.Uuid
+  event         Event    @relation(fields: [eventId], references: [id], onDelete: Restrict)
+  priceCents    Int
+  effectiveFrom DateTime @db.Timestamptz
+  effectiveTo   DateTime? @db.Timestamptz
+  changedById   String   @db.Uuid
+  changedBy     User     @relation("PriceChangedBy", fields: [changedById], references: [id], onDelete: Restrict)
+  createdAt     DateTime @default(now())
+
+  bookings Booking[]
+
+  @@index([eventId, effectiveFrom])
+  @@map("event_price_history")
+}
+
+model Booking {
+  id                String        @id @default(uuid()) @db.Uuid
+  userId            String        @db.Uuid
+  user              User          @relation(fields: [userId], references: [id], onDelete: Restrict)
+  eventId           String        @db.Uuid
+  event             Event         @relation(fields: [eventId], references: [id], onDelete: Restrict)
+  priceHistoryId    String        @db.Uuid
+  priceHistory      EventPriceHistory @relation(fields: [priceHistoryId], references: [id], onDelete: Restrict)
+  tickets           Int
+  unitPriceCents    Int
+  totalCents        Int
+  status            BookingStatus @default(confirmed)
+  snapshotHmac      String
+  signingKeyVersion Int
+  createdAt         DateTime      @default(now())
+
+  @@index([userId, createdAt])
+  @@index([eventId, status])
+  @@map("bookings")
+}

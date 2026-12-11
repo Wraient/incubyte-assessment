@@ -1,8 +1,15 @@
-import { createApp } from "./app";
+import { buildApp } from "./composition";
+import { loadConfig } from "./config";
 
-const port = Number(process.env.PORT ?? 3001);
-const app = createApp();
+async function main(): Promise<void> {
+  const config = loadConfig();
+  const { app } = await buildApp(config);
+  app.listen(config.port, () => {
+    console.log(`server listening on http://localhost:${config.port}`);
+  });
+}
 
-app.listen(port, () => {
-  console.log(`server listening on http://localhost:${port}`);
+main().catch((err) => {
+  console.error(err);
+  process.exit(1);
 });
