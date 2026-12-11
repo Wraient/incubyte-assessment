@@ -1,6 +1,13 @@
 import express, { type Express, type Request, type Response } from "express";
+import { createAuthRouter } from "./modules/auth/auth.routes";
+import type { AuthService } from "./modules/auth/auth.service";
+import { AppError, errorHandler } from "./shared/errors";
 
-export function createApp(): Express {
+export interface AppDeps {
+  authService?: AuthService;
+}
+
+export function createApp(deps: AppDeps = {}): Express {
   const app = express();
   app.use(express.json());
 
@@ -8,11 +15,15 @@ export function createApp(): Express {
     res.json({ ok: true });
   });
 
-  app.use((_req: Request, res: Response) => {
-    res.status(404).json({
-      error: { code: "not_found", message: "Route not found" },
-    });
+  if (deps.authService) {
+    app.use("/api/auth", createAuthRouter(deps.authService));
+  }
+
+  app.use((_req: Request, _res: Response, next) => {
+    next(new AppError(404, "not_found", "Route not found"));
   });
+
+  app.use(errorHandler);
 
   return app;
 }
