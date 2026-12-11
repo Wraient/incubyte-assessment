@@ -173,6 +173,28 @@ describe("events admin CRUD over HTTP", () => {
     expect(res.body.error.code).toBe("seats_below_sold");
   });
 
+  it("rejects capacity-only shrink and seats above capacity with 400 invalid_seats", async () => {
+    const created = await request(app)
+      .post("/api/events")
+      .set("Authorization", `Bearer ${adminToken}`)
+      .send(eventPayload({ code: "EVT-SHRINK", capacity: 100 }));
+    expect(created.status).toBe(201);
+
+    const shrink = await request(app)
+      .put(`/api/events/${created.body.id}`)
+      .set("Authorization", `Bearer ${adminToken}`)
+      .send({ capacity: 50 });
+    expect(shrink.status).toBe(400);
+    expect(shrink.body.error.code).toBe("invalid_seats");
+
+    const tooMany = await request(app)
+      .put(`/api/events/${created.body.id}`)
+      .set("Authorization", `Bearer ${adminToken}`)
+      .send({ seatsAvailable: 101 });
+    expect(tooMany.status).toBe(400);
+    expect(tooMany.body.error.code).toBe("invalid_seats");
+  });
+
   it("add-seats grows capacity and seatsAvailable, member gets 403", async () => {
     const created = await request(app)
       .post("/api/events")
@@ -246,32 +268,66 @@ describe("public upcoming list and search", () => {
   });
 
   it("searches by category, name, venue, price range, and date range", async () => {
-    const byCategory = await request(app).get("/api/events/search?category=MUSIC");
-    expect(byCategory.status).toBe(200);
-    expect(
-      (byCategory.body as Array<{ code: string }>).some((e) => e.code === "EVT-A"),
-    ).toBe(true);
+    const s1 = await request(app)
+      .post("/api/events")
+      .set("Authorization", `Bearer ${adminToken}`)
+      .send(
+        eventPayload({
+          code: "EVT-S1",
+          name: "Alpha Rock",
+          venue: "VenueOne",
+          category: "rock",
+          startsAt: inDays(1),
+          priceCents: 1000,
+          capacity: 10,
+        }),
+      );
+    expect(s1.status).toBe(201);
+    const s2 = await request(app)
+      .post("/api/events")
+      .set("Authorization", `Bearer ${adminToken}`)
+      .send(
+        eventPayload({
+          code: "EVT-S2",
+          name: "Beta Jazz",
+          venue: "VenueTwo",
+          category: "jazz",
+          startsAt: inDays(5),
+          priceCents: 9000,
+          capacity: 10,
+        }),
+      );
+    expect(s2.status).toBe(201);
 
-    const byName = await request(app).get("/api/events/search?name=jazz");
-    expect(
-      (byName.body as Array<{ code: string }>).every((e) =>
-        e.name.toLowerCase().includes("jazz"),
-      ),
-    ).toBe(true);
+    const codesOf = (body: unknown) =>
+      (body as Array<{ code: string }>).map((e) => e.code);
+
+    const byName = await request(app).get("/api/events/search?name=alpha");
+    expect(codesOf(byName.body)).toContain("EVT-S1");
+    expect(codesOf(byName.body)).not.toContain("EVT-S2");
+
+    const byVenue = await request(app).get("/api/events/search?venue=venueone");
+    expect(codesOf(byVenue.body)).toContain("EVT-S1");
+    expect(codesOf(byVenue.body)).not.toContain("EVT-S2");
+
+    const byCategory = await request(app).get("/api/events/search?category=ROCK");
+    expect(codesOf(byCategory.body)).toContain("EVT-S1");
+    expect(codesOf(byCategory.body)).not.toContain("EVT-S2");
 
     const byPrice = await request(app).get(
-      "/api/events/search?minPriceCents=2000&maxPriceCents=3000",
+      "/api/events/search?minPriceCents=2000&maxPriceCents=10000",
     );
-    const priceCodes = (byPrice.body as Array<{ code: string }>).map((e) => e.code);
-    expect(priceCodes).toContain("EVT-B");
-    expect(priceCodes).not.toContain("EVT-A");
+    expect(codesOf(byPrice.body)).toContain("EVT-S2");
+    expect(codesOf(byPrice.body)).not.toContain("EVT-S1");
 
     const byDate = await request(app).get(
-      `/api/events/search?from=${encodeURIComponent(inDays(1))}&to=${encodeURIComponent(inDays(3))}`,
+      `/api/events/search?from=${encodeURIComponent(inDays(0))}&to=${encodeURIComponent(inDays(2))}`,
     );
     expect(byDate.status).toBe(200);
-    expect(
-      (byDate.body as Array<{ code: string }>).some((e) => e.code === "EVT-A"),
-    ).toBe(true);
+    expect(codesOf(byDate.body)).toContain("EVT-S1");
+    expect(codesOf(byDate.body)).not.toContain("EVT-S2");
+
+    const pastSearch = await request(app).get("/api/events/search?name=old");
+    expect(codesOf(pastSearch.body)).not.toContain("EVT-PAST");
   });
-});
+  });

@@ -62,6 +62,16 @@ export class EventsService {
         "Seat counts cannot go below tickets already sold",
       );
     }
+    const effectiveCapacity = cleanPatch.capacity ?? current.capacity;
+    const effectiveSeats =
+      cleanPatch.seatsAvailable ?? current.seatsAvailable;
+    if (effectiveSeats > effectiveCapacity) {
+      throw new AppError(
+        400,
+        "invalid_seats",
+        "seatsAvailable cannot exceed capacity",
+      );
+    }
     const updated = await this.deps.events.updateWithPrice(
       id,
       cleanPatch,

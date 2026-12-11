@@ -14,6 +14,14 @@ function mapUniqueError(err: unknown): never {
     err instanceof Prisma.PrismaClientKnownRequestError &&
     err.code === "P2002"
   ) {
+    const target = JSON.stringify(err.meta?.target ?? "");
+    if (target.includes("event_price_history_one_current")) {
+      throw new AppError(
+        409,
+        "price_conflict",
+        "Price was changed concurrently; retry",
+      );
+    }
     throw new AppError(409, "code_taken", "Event code already taken");
   }
   throw err;
@@ -155,7 +163,23 @@ export class PrismaEventRepository implements EventRepository {
             },
           });
         }
-        return tx.event.update({ where: { id }, data: patch });
+        const updatedRow = await tx.event.updateMany({
+          where: {
+            id,
+            capacity: current.capacity,
+            seatsAvailable: current.seatsAvailable,
+            priceCents: current.priceCents,
+          },
+          data: patch,
+        });
+        if (updatedRow.count === 0) {
+          throw new AppError(
+            409,
+            "event_conflict",
+            "Event was changed concurrently; retry",
+          );
+        }
+        return tx.event.findUniqueOrThrow({ where: { id } });
       });
     } catch (err) {
       return mapUniqueError(err);
@@ -166,17 +190,16 @@ export class PrismaEventRepository implements EventRepository {
     return this.prisma.$transaction(async (tx) => {
       const current = await tx.event.findUnique({ where: { id } });
       if (!current) return false;
-      const confirmed = await tx.booking.count({
-        where: { eventId: id, status: "confirmed" },
+      const bookingCount = await tx.booking.count({
+        where: { eventId: id },
       });
-      if (confirmed > 0) {
+      if (bookingCount > 0) {
         throw new AppError(
           409,
           "has_bookings",
-          "Event has confirmed bookings and cannot be deleted",
+          "Event has bookings and cannot be deleted",
         );
       }
-      await tx.booking.deleteMany({ where: { eventId: id } });
       await tx.eventPriceHistory.deleteMany({ where: { eventId: id } });
       await tx.event.delete({ where: { id } });
       return true;

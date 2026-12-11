@@ -47,7 +47,13 @@ const searchSchema = z
       q.maxPriceCents === undefined ||
       q.minPriceCents <= q.maxPriceCents,
     { message: "minPriceCents must be <= maxPriceCents" },
+  )
+  .refine(
+    (q) => q.from === undefined || q.to === undefined || q.from <= q.to,
+    { message: "from must be <= to" },
   );
+
+const idParamSchema = z.object({ id: z.string().uuid() });
 
 function actorFrom(req: Request): Actor {
   return { userId: req.user!.sub, role: req.user!.role };
@@ -110,7 +116,8 @@ export function createEventsRouter(
     ...adminOnly,
     wrap(async (req, res) => {
       const patch = patchSchema.parse(req.body);
-      res.json(await service.updateEvent(actorFrom(req), req.params.id, patch));
+      const { id } = idParamSchema.parse(req.params);
+      res.json(await service.updateEvent(actorFrom(req), id, patch));
     }),
   );
 
@@ -118,7 +125,8 @@ export function createEventsRouter(
     "/:id",
     ...adminOnly,
     wrap(async (req, res) => {
-      res.json(await service.deleteEvent(actorFrom(req), req.params.id));
+      const { id } = idParamSchema.parse(req.params);
+      res.json(await service.deleteEvent(actorFrom(req), id));
     }),
   );
 
@@ -127,7 +135,8 @@ export function createEventsRouter(
     ...adminOnly,
     wrap(async (req, res) => {
       const input = addSeatsSchema.parse(req.body);
-      res.json(await service.addSeats(actorFrom(req), req.params.id, input.seats));
+      const { id } = idParamSchema.parse(req.params);
+      res.json(await service.addSeats(actorFrom(req), id, input.seats));
     }),
   );
 
