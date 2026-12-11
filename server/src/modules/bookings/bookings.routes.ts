@@ -5,7 +5,7 @@ import type { TokenSigner } from "../auth/auth.port";
 import type { BookingsService } from "./bookings.service";
 
 const bookSchema = z.object({
-  tickets: z.number().int().positive().max(1_000_000),
+  tickets: z.number(),
 });
 
 const idParamSchema = z.object({ id: z.string().uuid() });

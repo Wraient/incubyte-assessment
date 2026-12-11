@@ -40,12 +40,20 @@ export class BookingsService {
     if (event.seatsAvailable < tickets) {
       throw new AppError(409, "sold_out", "Not enough seats left");
     }
-    const booking = await this.deps.bookings.createBookingAtomic({
-      userId,
-      eventId,
-      tickets,
-      now,
-    });
+    let booking: BookingRecord;
+    try {
+      booking = await this.deps.bookings.createBookingAtomic({
+        userId,
+        eventId,
+        tickets,
+        now,
+      });
+    } catch (err) {
+      if ((err as { code?: unknown } | null)?.code === "P2003") {
+        throw new AppError(404, "event_not_found", "Event not found");
+      }
+      throw err;
+    }
     return this.toDTO(booking);
   }
 

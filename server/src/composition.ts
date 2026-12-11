@@ -1,7 +1,8 @@
 import type { Express } from "express";
 import { createApp } from "./app";
 import { loadConfig, type Config } from "./config";
-import { prisma } from "./infra/prisma";
+import { prisma as singletonPrisma } from "./infra/prisma";
+import { PrismaClient } from "@prisma/client";
 import { BcryptHasher, JwtTokenSigner } from "./modules/auth/auth.adapters";
 import { AuthService } from "./modules/auth/auth.service";
 import { PrismaUserRepository } from "./modules/auth/prisma-user.repository";
@@ -21,6 +22,9 @@ export interface BuiltApp {
 }
 
 export async function buildApp(config: Config = loadConfig()): Promise<BuiltApp> {
+  const prisma = config.databaseUrl
+    ? new PrismaClient({ datasources: { db: { url: config.databaseUrl } } })
+    : singletonPrisma;
   const tokenSigner = new JwtTokenSigner(config.jwtSecret);
   const authService = new AuthService({
     users: new PrismaUserRepository(prisma),

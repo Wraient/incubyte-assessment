@@ -46,6 +46,8 @@ const DAY = 86_400_000;
 const inDays = (days: number) => new Date(Date.now() + days * DAY).toISOString();
 
 let adminId = "";
+let memberId = "";
+let member2Id = "";
 let adminToken = "";
 let memberToken = "";
 let member2Token = "";
@@ -81,6 +83,8 @@ beforeAll(async () => {
     },
   });
   adminId = admin.id;
+  memberId = member.id;
+  member2Id = member2.id;
   adminToken = tokenSigner.sign({ sub: admin.id, email: admin.email, role: "admin" });
   memberToken = tokenSigner.sign({ sub: member.id, email: member.email, role: "user" });
   member2Token = tokenSigner.sign({
@@ -177,6 +181,7 @@ describe("POST /api/events/:id/book", () => {
         .set("Authorization", `Bearer ${memberToken}`)
         .send({ tickets });
       expect(res.status).toBe(400);
+      expect(res.body.error.code).toBe("invalid_tickets");
     }
 
     const unknown = await request(app)
@@ -253,6 +258,17 @@ describe("POST /api/events/:id/book", () => {
       where: { id: booked.body.id },
     });
     expect(bookingsService.verifyIntegrity(tampered as never)).toBe(false);
+
+    await prisma.booking.update({
+      where: { id: booked.body.id },
+      data: { tickets: 5, totalCents: 4995 },
+    });
+    const tamperedTickets = await prisma.booking.findUnique({
+      where: { id: booked.body.id },
+    });
+    expect(bookingsService.verifyIntegrity(tamperedTickets as never)).toBe(
+      false,
+    );
   });
 
   it("two users racing for the last seat produce exactly one booking", async () => {
@@ -435,5 +451,91 @@ describe("cancel, my bookings, and delete guard", () => {
       .set("Authorization", `Bearer ${adminToken}`);
     expect(blockedConfirmed.status).toBe(409);
     expect(blockedConfirmed.body.error.code).toBe("has_bookings");
+  });
+});
+
+
+describe("repository race and concurrent cancel", () => {
+  it("repository-level concurrent createBookingAtomic oversells nothing", async () => {
+    const event = await createEvent({ code: "EVT-REPO-RACE", capacity: 1 });
+    const repo = new PrismaBookingRepository(prisma, bookingSigner);
+    const now = new Date();
+    const results = await Promise.allSettled([
+      repo.createBookingAtomic({
+        userId: memberId,
+        eventId: event.id,
+        tickets: 1,
+        now,
+      }),
+      repo.createBookingAtomic({
+        userId: member2Id,
+        eventId: event.id,
+        tickets: 1,
+        now,
+      }),
+    ]);
+    const fulfilled = results.filter((r) => r.status === "fulfilled");
+    const rejected = results.filter((r) => r.status === "rejected");
+    expect(fulfilled).toHaveLength(1);
+    expect(rejected).toHaveLength(1);
+    expect(
+      (rejected[0] as PromiseRejectedResult).reason,
+    ).toMatchObject({ code: "sold_out" });
+    const updated = await prisma.event.findUnique({ where: { id: event.id } });
+    expect(updated?.seatsAvailable).toBe(0);
+    expect(await prisma.booking.count({ where: { eventId: event.id } })).toBe(1);
+  });
+
+  it("concurrent cancels restore seats exactly once", async () => {
+    const event = await createEvent({ code: "EVT-CXL-RACE", capacity: 10 });
+    const booked = await request(app)
+      .post(`/api/events/${event.id}/book`)
+      .set("Authorization", `Bearer ${memberToken}`)
+      .send({ tickets: 2 });
+    expect(booked.status).toBe(201);
+
+    const [a, b] = await Promise.all([
+      request(app)
+        .post(`/api/bookings/${booked.body.id}/cancel`)
+        .set("Authorization", `Bearer ${memberToken}`),
+      request(app)
+        .post(`/api/bookings/${booked.body.id}/cancel`)
+        .set("Authorization", `Bearer ${memberToken}`),
+    ]);
+    expect([a.status, b.status].sort()).toEqual([200, 409]);
+    const loser = a.status === 409 ? a : b;
+    expect(loser.body.error.code).toBe("already_cancelled");
+    const updated = await prisma.event.findUnique({ where: { id: event.id } });
+    expect(updated?.seatsAvailable).toBe(10);
+  });
+
+  it("capacity shrink that strands sold seats is rejected, coherent shrink then cancel works", async () => {
+    const event = await createEvent({ code: "EVT-SHRINK", capacity: 10 });
+    const booked = await request(app)
+      .post(`/api/events/${event.id}/book`)
+      .set("Authorization", `Bearer ${memberToken}`)
+      .send({ tickets: 2 });
+    expect(booked.status).toBe(201);
+
+    const shrinkOnly = await request(app)
+      .put(`/api/events/${event.id}`)
+      .set("Authorization", `Bearer ${adminToken}`)
+      .send({ capacity: 9 });
+    expect(shrinkOnly.status).toBe(409);
+    expect(shrinkOnly.body.error.code).toBe("seats_below_sold");
+
+    const coherent = await request(app)
+      .put(`/api/events/${event.id}`)
+      .set("Authorization", `Bearer ${adminToken}`)
+      .send({ capacity: 9, seatsAvailable: 7 });
+    expect(coherent.status).toBe(200);
+
+    const cancelled = await request(app)
+      .post(`/api/bookings/${booked.body.id}/cancel`)
+      .set("Authorization", `Bearer ${memberToken}`);
+    expect(cancelled.status).toBe(200);
+    const updated = await prisma.event.findUnique({ where: { id: event.id } });
+    expect(updated?.seatsAvailable).toBe(9);
+    expect(updated?.capacity).toBe(9);
   });
 });

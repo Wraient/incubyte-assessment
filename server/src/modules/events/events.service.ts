@@ -65,6 +65,13 @@ export class EventsService {
     const effectiveCapacity = cleanPatch.capacity ?? current.capacity;
     const effectiveSeats =
       cleanPatch.seatsAvailable ?? current.seatsAvailable;
+    if (sold > 0 && effectiveCapacity < effectiveSeats + sold) {
+      throw new AppError(
+        409,
+        "seats_below_sold",
+        "Seat counts cannot go below tickets already sold",
+      );
+    }
     if (effectiveSeats > effectiveCapacity) {
       throw new AppError(
         400,

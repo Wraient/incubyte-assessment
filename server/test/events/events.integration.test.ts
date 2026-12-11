@@ -240,6 +240,46 @@ describe("events admin CRUD over HTTP", () => {
   });
 });
 
+describe("concurrent price updates", () => {
+  it("two concurrent price edits yield one 200 and one clean 409", async () => {
+    const created = await request(app)
+      .post("/api/events")
+      .set("Authorization", `Bearer ${adminToken}`)
+      .send(eventPayload({ code: "EVT-PRICE-RACE" }));
+    expect(created.status).toBe(201);
+
+    const [a, b] = await Promise.all([
+      request(app)
+        .put(`/api/events/${created.body.id}`)
+        .set("Authorization", `Bearer ${adminToken}`)
+        .send({ priceCents: 2000 }),
+      request(app)
+        .put(`/api/events/${created.body.id}`)
+        .set("Authorization", `Bearer ${adminToken}`)
+        .send({ priceCents: 3000 }),
+    ]);
+    expect([a.status, b.status]).not.toContain(500);
+    for (const res of [a, b]) {
+      if (res.status === 409) {
+        expect(["event_conflict", "price_conflict"]).toContain(
+          res.body.error.code,
+        );
+      } else {
+        expect(res.status).toBe(200);
+      }
+    }
+    expect([a.status, b.status]).toContain(200);
+
+    const event = await prisma.event.findUnique({
+      where: { id: created.body.id },
+    });
+    const current = await prisma.eventPriceHistory.findFirst({
+      where: { eventId: created.body.id, effectiveTo: null },
+    });
+    expect(current?.priceCents).toBe(event?.priceCents);
+  });
+});
+
 describe("public upcoming list and search", () => {
   it("lists only upcoming events soonest first", async () => {
     await prisma.event.create({

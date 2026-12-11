@@ -14,6 +14,15 @@ function mapUniqueError(err: unknown): never {
     err instanceof Prisma.PrismaClientKnownRequestError &&
     err.code === "P2002"
   ) {
+    const modelName = (err.meta as { modelName?: string } | undefined)
+      ?.modelName;
+    if (modelName === "EventPriceHistory") {
+      throw new AppError(
+        409,
+        "price_conflict",
+        "Price was changed concurrently; retry",
+      );
+    }
     const target = JSON.stringify(err.meta?.target ?? "");
     if (target.includes("event_price_history_one_current")) {
       throw new AppError(
@@ -145,6 +154,38 @@ export class PrismaEventRepository implements EventRepository {
             "Seat counts cannot go below tickets already sold",
           );
         }
+        const effectiveCapacity = patch.capacity ?? current.capacity;
+        const effectiveSeats = patch.seatsAvailable ?? current.seatsAvailable;
+        if (sold > 0 && effectiveCapacity < effectiveSeats + sold) {
+          throw new AppError(
+            409,
+            "seats_below_sold",
+            "Seat counts cannot go below tickets already sold",
+          );
+        }
+        if (effectiveSeats > effectiveCapacity) {
+          throw new AppError(
+            400,
+            "invalid_seats",
+            "seatsAvailable cannot exceed capacity",
+          );
+        }
+        const updatedRow = await tx.event.updateMany({
+          where: {
+            id,
+            capacity: current.capacity,
+            seatsAvailable: current.seatsAvailable,
+            priceCents: current.priceCents,
+          },
+          data: patch,
+        });
+        if (updatedRow.count === 0) {
+          throw new AppError(
+            409,
+            "event_conflict",
+            "Event was changed concurrently; retry",
+          );
+        }
         if (
           patch.priceCents !== undefined &&
           patch.priceCents !== current.priceCents
@@ -163,29 +204,12 @@ export class PrismaEventRepository implements EventRepository {
             },
           });
         }
-        const updatedRow = await tx.event.updateMany({
-          where: {
-            id,
-            capacity: current.capacity,
-            seatsAvailable: current.seatsAvailable,
-            priceCents: current.priceCents,
-          },
-          data: patch,
-        });
-        if (updatedRow.count === 0) {
-          throw new AppError(
-            409,
-            "event_conflict",
-            "Event was changed concurrently; retry",
-          );
-        }
         return tx.event.findUniqueOrThrow({ where: { id } });
       });
     } catch (err) {
       return mapUniqueError(err);
     }
   }
-
   async deleteById(id: string): Promise<boolean> {
     return this.prisma.$transaction(async (tx) => {
       const current = await tx.event.findUnique({ where: { id } });

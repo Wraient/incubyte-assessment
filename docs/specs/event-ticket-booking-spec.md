@@ -36,7 +36,7 @@ password reset, generic audit-log table. Each has a noted extension point.
 ## Decisions (developer-approved)
 
 - D1 Admin seeded from env at startup, idempotent. No self-service admin.
-- D2 Delete of an event with confirmed bookings returns 409 `has_bookings`.
+- D2 Delete of an event with any bookings (confirmed or cancelled) returns 409 `has_bookings`, preserving the audit trail.
 - D3 No holds/payments/idempotency in v1.
 - D4 Price proof: server-side derivation + `event_price_history` +
   booking `priceHistoryId` + snapshot + HMAC signature with key version.
@@ -53,7 +53,7 @@ password reset, generic audit-log table. Each has a noted extension point.
 | GET /api/events/search | public | 200 filtered list | 400 invalid filter |
 | POST /api/events | admin | 201 event | 403, 409 code_taken |
 | PUT /api/events/:id | admin | 200 event | 403, 404, 409 code_taken |
-| DELETE /api/events/:id | admin | 200 | 403, 404, 409 has_bookings |
+| DELETE /api/events/:id | admin | 200 | 403, 404, 409 has_bookings (any bookings) |
 | POST /api/events/:id/book | user | 201 booking | 400 invalid_tickets, 409 sold_out, 409 already_started |
 | POST /api/events/:id/add-seats | admin | 200 event | 400, 403, 404 |
 | GET /api/bookings/me | user | 200 own bookings | 401 |
@@ -122,7 +122,7 @@ Frontend features call only `lib/api-client`. Full detail in
 ### Slice 5 — Cancel, my bookings, delete guard
 - [x] Only owner can cancel (`not_owner` 403); only before event starts
 - [x] Cancel returns seats exactly once; second cancel → 409 `already_cancelled`
-- [x] Delete event with confirmed bookings → 409 `has_bookings`
+- [x] Delete event with any bookings (confirmed or cancelled) → 409 `has_bookings`
 - [x] Audit check: direct DB edit of booking price fails HMAC verification
 
 ### Slice 6 — Frontend
