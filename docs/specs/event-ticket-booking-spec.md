@@ -92,12 +92,12 @@ Frontend features call only `lib/api-client`. Full detail in
 ## Slices (Bee slice loop — one slice at a time, TDD red→green→refactor)
 
 ### Slice 1 — Walking skeleton
-- [ ] Repo layout: `server/` (Express+TS, exported app), `web/` (Vite React),
+- [x] Repo layout: `server/` (Express+TS, exported app), `web/` (Vite React),
       root `api/index.ts` Vercel function entry, root `vercel.json`
-- [ ] `GET /api/health` returns 200 `{ ok: true }` (failing test first)
-- [ ] Web shell loads and shows app title
-- [ ] GitHub Actions CI runs server tests on push
-- [ ] Vercel production deployment is green
+- [x] `GET /api/health` returns 200 `{ ok: true }` (failing test first)
+- [x] Web shell loads and shows app title
+- [x] GitHub Actions CI runs server tests on push
+- [x] Vercel production deployment is green
 
 ### Slice 2 — Auth
 - [ ] Register hashes password, rejects duplicate email with 409 `email_taken`

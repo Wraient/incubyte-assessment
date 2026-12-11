@@ -30,3 +30,5 @@ npm run build --workspace=web
 ## Status
 
 Slice 1 (walking skeleton) complete. Slices 2–7 in progress per spec.
+
+Live demo: https://incubyte-assessment-rushikeshwastaken-7067s-projects.vercel.app
