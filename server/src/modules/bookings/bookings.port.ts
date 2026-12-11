@@ -41,10 +41,20 @@ export interface CreateBookingCommand {
   now: Date;
 }
 
+export interface BookingEventSummary {
+  name: string;
+  venue: string;
+  startsAt: Date;
+}
+
+export interface BookingWithEvent extends BookingRecord {
+  event: BookingEventSummary;
+}
+
 export interface BookingRepository {
   createBookingAtomic(command: CreateBookingCommand): Promise<BookingRecord>;
   findById(id: string): Promise<BookingRecord | null>;
-  listByUser(userId: string): Promise<BookingRecord[]>;
+  listByUser(userId: string): Promise<BookingWithEvent[]>;
   cancelAtomic(id: string, userId: string, now: Date): Promise<BookingRecord>;
 }
 

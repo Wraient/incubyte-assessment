@@ -1,5 +1,6 @@
 import { AppError } from "../../shared/errors";
 import type {
+  BookingEventSummary,
   BookingRecord,
   BookingsServiceDeps,
 } from "./bookings.port";
@@ -12,6 +13,7 @@ export interface BookingDTO {
   totalCents: number;
   status: "confirmed" | "cancelled";
   createdAt: Date;
+  event?: BookingEventSummary;
 }
 
 export class BookingsService {
@@ -85,7 +87,10 @@ export class BookingsService {
 
   async listMine(userId: string): Promise<BookingDTO[]> {
     const bookings = await this.deps.bookings.listByUser(userId);
-    return bookings.map((booking) => this.toDTO(booking));
+    return bookings.map((booking) => ({
+      ...this.toDTO(booking),
+      event: booking.event,
+    }));
   }
 
   verifyIntegrity(booking: BookingRecord): boolean {

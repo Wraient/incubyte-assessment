@@ -4,6 +4,7 @@ import type {
   BookingRecord,
   BookingRepository,
   BookingSnapshotFields,
+  BookingWithEvent,
   CreateBookingCommand,
 } from "../../src/modules/bookings/bookings.port";
 import type {
@@ -64,8 +65,18 @@ class FakeBookings implements BookingRepository {
     return this.booking;
   }
 
-  async listByUser(userId: string): Promise<BookingRecord[]> {
-    return this.booking && this.booking.userId === userId ? [this.booking] : [];
+  async listByUser(userId: string): Promise<BookingWithEvent[]> {
+    if (!this.booking || this.booking.userId !== userId) return [];
+    return [
+      {
+        ...this.booking,
+        event: {
+          name: "Jazz Night",
+          venue: "Blue Room",
+          startsAt: new Date("2030-01-01T00:00:00.000Z"),
+        },
+      },
+    ];
   }
 
   async cancelAtomic(

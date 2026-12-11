@@ -4,6 +4,7 @@ import type {
   BookingRepository,
   BookingRecord,
   BookingSigner,
+  BookingWithEvent,
   CreateBookingCommand,
 } from "./bookings.port";
 
@@ -84,11 +85,15 @@ export class PrismaBookingRepository implements BookingRepository {
     return this.prisma.booking.findUnique({ where: { id } });
   }
 
-  async listByUser(userId: string): Promise<BookingRecord[]> {
-    return this.prisma.booking.findMany({
+  async listByUser(userId: string): Promise<BookingWithEvent[]> {
+    const rows = await this.prisma.booking.findMany({
       where: { userId },
       orderBy: { createdAt: "desc" },
+      include: {
+        event: { select: { name: true, venue: true, startsAt: true } },
+      },
     });
+    return rows.map(({ event, ...booking }) => ({ ...booking, event }));
   }
 
   async cancelAtomic(

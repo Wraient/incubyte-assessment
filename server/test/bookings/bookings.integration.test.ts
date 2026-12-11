@@ -423,6 +423,15 @@ describe("cancel, my bookings, and delete guard", () => {
       new Date(b.createdAt).getTime(),
     );
     expect(times).toEqual([...times].sort((a, b) => b - a));
+    const mineEntry = (
+      res.body as Array<{
+        id: string;
+        event?: { name: string; venue: string; startsAt: string };
+      }>
+    ).find((b) => b.id === mine1.id);
+    expect(mineEntry?.event?.name).toBe("Jazz Night");
+    expect(mineEntry?.event?.venue).toBe("Blue Room");
+    expect(mineEntry?.event?.startsAt).toBe(eventA.startsAt);
   });
 
   it("delete is blocked by cancelled-only bookings and by confirmed bookings", async () => {
