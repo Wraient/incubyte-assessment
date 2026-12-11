@@ -190,15 +190,23 @@ export class PrismaEventRepository implements EventRepository {
           patch.priceCents !== undefined &&
           patch.priceCents !== current.priceCents
         ) {
+          const currentPrice = await tx.eventPriceHistory.findFirst({
+            where: { eventId: id, effectiveTo: null },
+            select: { effectiveFrom: true },
+          });
+          const pivot =
+            currentPrice && currentPrice.effectiveFrom > now
+              ? currentPrice.effectiveFrom
+              : now;
           await tx.eventPriceHistory.updateMany({
             where: { eventId: id, effectiveTo: null },
-            data: { effectiveTo: now },
+            data: { effectiveTo: pivot },
           });
           await tx.eventPriceHistory.create({
             data: {
               eventId: id,
               priceCents: patch.priceCents,
-              effectiveFrom: now,
+              effectiveFrom: pivot,
               effectiveTo: null,
               changedById,
             },
