@@ -151,6 +151,8 @@ describe("buildApp admin seed wiring", () => {
     const config = {
       port: 0,
       jwtSecret: "integration-test-secret-at-least-32-chars",
+      bookingSigningSecret: "integration-signing-secret-at-least-32ch",
+      bookingSigningKeyVersion: 1,
       adminEmail: "boss@example.com",
       adminPassword: "boss-pass-123",
       databaseUrl: url,

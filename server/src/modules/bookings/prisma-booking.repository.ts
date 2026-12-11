@@ -1,0 +1,126 @@
+import type { PrismaClient } from "@prisma/client";
+import { AppError } from "../../shared/errors";
+import type {
+  BookingRepository,
+  BookingRecord,
+  BookingSigner,
+  CreateBookingCommand,
+} from "./bookings.port";
+
+export class PrismaBookingRepository implements BookingRepository {
+  private readonly prisma: PrismaClient;
+  private readonly signer: BookingSigner;
+
+  constructor(prisma: PrismaClient, signer: BookingSigner) {
+    this.prisma = prisma;
+    this.signer = signer;
+  }
+
+  async createBookingAtomic(
+    command: CreateBookingCommand,
+  ): Promise<BookingRecord> {
+    return this.prisma.$transaction(async (tx) => {
+      const decremented = await tx.event.updateMany({
+        where: {
+          id: command.eventId,
+          seatsAvailable: { gte: command.tickets },
+          startsAt: { gt: command.now },
+        },
+        data: { seatsAvailable: { decrement: command.tickets } },
+      });
+      if (decremented.count === 0) {
+        const event = await tx.event.findUnique({
+          where: { id: command.eventId },
+        });
+        if (!event) {
+          throw new AppError(404, "event_not_found", "Event not found");
+        }
+        if (event.startsAt <= command.now) {
+          throw new AppError(409, "already_started", "Event has already started");
+        }
+        throw new AppError(409, "sold_out", "Not enough seats left");
+      }
+
+      const history = await tx.eventPriceHistory.findFirst({
+        where: { eventId: command.eventId, effectiveTo: null },
+        orderBy: { effectiveFrom: "desc" },
+      });
+      if (!history) {
+        throw new AppError(
+          500,
+          "price_history_missing",
+          "Current price history is missing for event",
+        );
+      }
+
+      const unitPriceCents = history.priceCents;
+      const totalCents = command.tickets * unitPriceCents;
+      const { hmac, keyVersion } = this.signer.sign({
+        eventId: command.eventId,
+        userId: command.userId,
+        priceHistoryId: history.id,
+        tickets: command.tickets,
+        unitPriceCents,
+        totalCents,
+      });
+
+      return tx.booking.create({
+        data: {
+          userId: command.userId,
+          eventId: command.eventId,
+          priceHistoryId: history.id,
+          tickets: command.tickets,
+          unitPriceCents,
+          totalCents,
+          status: "confirmed",
+          snapshotHmac: hmac,
+          signingKeyVersion: keyVersion,
+        },
+      });
+    });
+  }
+
+  async findById(id: string): Promise<BookingRecord | null> {
+    return this.prisma.booking.findUnique({ where: { id } });
+  }
+
+  async listByUser(userId: string): Promise<BookingRecord[]> {
+    return this.prisma.booking.findMany({
+      where: { userId },
+      orderBy: { createdAt: "desc" },
+    });
+  }
+
+  async cancelAtomic(id: string, userId: string): Promise<BookingRecord> {
+    return this.prisma.$transaction(async (tx) => {
+      const booking = await tx.booking.findUnique({ where: { id } });
+      if (!booking) {
+        throw new AppError(404, "booking_not_found", "Booking not found");
+      }
+      if (booking.userId !== userId) {
+        throw new AppError(403, "not_owner", "Booking belongs to another user");
+      }
+      const event = await tx.event.findUnique({
+        where: { id: booking.eventId },
+      });
+      if (!event) {
+        throw new AppError(404, "event_not_found", "Event not found");
+      }
+      if (event.startsAt <= new Date()) {
+        throw new AppError(409, "already_started", "Event has already started");
+      }
+      const updated = await tx.booking.updateMany({
+        where: { id, userId, status: "confirmed" },
+        data: { status: "cancelled" },
+      });
+      if (updated.count === 0) {
+        throw new AppError(409, "already_cancelled", "Booking already cancelled");
+      }
+      await tx.event.update({
+        where: { id: booking.eventId },
+        data: { seatsAvailable: { increment: booking.tickets } },
+      });
+      return tx.booking.findUniqueOrThrow({ where: { id } });
+    });
+  }
+}

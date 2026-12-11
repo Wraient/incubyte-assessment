@@ -14,6 +14,8 @@ const envSchema = z
       .positive()
       .default(3001),
     JWT_SECRET: z.string().min(32),
+    BOOKING_SIGNING_SECRET: z.string().min(32),
+    BOOKING_SIGNING_KEY_VERSION: z.coerce.number().int().positive().default(1),
     ADMIN_EMAIL: z.preprocess(
       emptyToUndefined,
       z.string().email().optional(),
@@ -37,6 +39,8 @@ const envSchema = z
 export interface Config {
   port: number;
   jwtSecret: string;
+  bookingSigningSecret: string;
+  bookingSigningKeyVersion: number;
   adminEmail?: string;
   adminPassword?: string;
   databaseUrl?: string;
@@ -66,6 +70,8 @@ export function loadConfig(): Config {
   return {
     port: env.PORT,
     jwtSecret: env.JWT_SECRET,
+    bookingSigningSecret: env.BOOKING_SIGNING_SECRET,
+    bookingSigningKeyVersion: env.BOOKING_SIGNING_KEY_VERSION,
     adminEmail: env.ADMIN_EMAIL,
     adminPassword: env.ADMIN_PASSWORD,
     databaseUrl: env.DATABASE_URL,
