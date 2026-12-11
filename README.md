@@ -29,6 +29,7 @@ npm run build --workspace=web
 
 ## Status
 
-Slice 1 (walking skeleton) complete. Slices 2–7 in progress per spec.
+Slice 2 (auth) complete. Slices 3–7 in progress per spec.
+Auth API is live: register, login, JWT, and env-seeded admin.
 
 Live demo: https://incubyte-assessment-rushikeshwastaken-7067s-projects.vercel.app

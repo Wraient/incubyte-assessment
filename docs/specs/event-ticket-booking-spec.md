@@ -100,10 +100,10 @@ Frontend features call only `lib/api-client`. Full detail in
 - [x] Vercel production deployment is green
 
 ### Slice 2 — Auth
-- [ ] Register hashes password, rejects duplicate email with 409 `email_taken`
-- [ ] Login returns JWT; wrong credentials return generic 401
-- [ ] Admin seeded from env at startup; second run is a no-op
-- [ ] Registering with the admin email fails as duplicate
+- [x] Register hashes password, rejects duplicate email with 409 `email_taken`
+- [x] Login returns JWT; wrong credentials return generic 401
+- [x] Admin seeded from env at startup; second run is a no-op
+- [x] Registering with the admin email fails as duplicate
 
 ### Slice 3 — Events admin CRUD + search
 - [ ] Admin-only create/update/delete; non-admin gets 403
