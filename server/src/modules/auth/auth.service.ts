@@ -63,15 +63,30 @@ export class AuthService {
     const email = normalizeEmail(input.email);
     const existing = await this.deps.users.findByEmail(email);
     if (existing) {
+      if (existing.role !== "admin") {
+        throw new AppError(
+          409,
+          "admin_email_conflict",
+          "ADMIN_EMAIL is already registered as a non-admin user",
+        );
+      }
       return this.toUser(existing);
     }
     const passwordHash = await this.deps.hasher.hash(input.password);
-    const user = await this.deps.users.create({
-      email,
-      passwordHash,
-      role: "admin",
-    });
-    return this.toUser(user);
+    try {
+      const user = await this.deps.users.create({
+        email,
+        passwordHash,
+        role: "admin",
+      });
+      return this.toUser(user);
+    } catch (err) {
+      if (err instanceof AppError && err.code === "email_taken") {
+        const raced = await this.deps.users.findByEmail(email);
+        if (raced) return this.toUser(raced);
+      }
+      throw err;
+    }
   }
 
   private issue(user: UserRecord): AuthResult {

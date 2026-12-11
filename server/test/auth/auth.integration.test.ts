@@ -8,11 +8,11 @@ import {
 } from "../../src/modules/auth/auth.adapters";
 import { AuthService } from "../../src/modules/auth/auth.service";
 import { PrismaUserRepository } from "../../src/modules/auth/prisma-user.repository";
+import { buildApp } from "../../src/composition";
 
-const url = process.env.TEST_DATABASE_URL ?? process.env.DIRECT_URL;
-if (!url) {
-  throw new Error("TEST_DATABASE_URL or DIRECT_URL must be set for integration tests");
-}
+import { requireTestDatabaseUrl } from "../support/testDatabase";
+
+const url = requireTestDatabaseUrl();
 
 const prisma = new PrismaClient({ datasources: { db: { url } } });
 const authService = new AuthService({
@@ -79,6 +79,35 @@ describe("POST /api/auth/register", () => {
     expect(res.body.error.code).toBe("email_taken");
   });
 
+  it("concurrent duplicate registrations yield one 201 and one 409", async () => {
+    const payload = { email: "race@example.com", password: "secret123" };
+    const [a, b] = await Promise.all([
+      request(app).post("/api/auth/register").send(payload),
+      request(app).post("/api/auth/register").send(payload),
+    ]);
+    expect([a.status, b.status].sort()).toEqual([201, 409]);
+  });
+
+  it("rejects passwords longer than 72 bytes with validation_failed", async () => {
+    const res = await request(app)
+      .post("/api/auth/register")
+      .send({ email: "longpw@example.com", password: "a".repeat(73) });
+    expect(res.status).toBe(400);
+    expect(res.body.error.code).toBe("validation_failed");
+  });
+
+  it("rejects malformed JSON with 400 validation_failed", async () => {
+    const res = await request(app)
+      .post("/api/auth/register")
+      .set("content-type", "application/json")
+      .send("{\"email\": ");
+    expect(res.status).toBe(400);
+    expect(res.body.error).toMatchObject({
+      code: "validation_failed",
+      message: "Malformed JSON body",
+    });
+  });
+
   it("rejects short passwords with validation_failed", async () => {
     const res = await request(app)
       .post("/api/auth/register")
@@ -114,6 +143,30 @@ describe("POST /api/auth/login", () => {
       code: "invalid_credentials",
       message: "Invalid email or password",
     });
+  });
+});
+
+describe("buildApp admin seed wiring", () => {
+  it("seeds the configured admin and a second build keeps exactly one row", async () => {
+    const config = {
+      port: 0,
+      jwtSecret: "integration-test-secret-at-least-32-chars",
+      adminEmail: "boss@example.com",
+      adminPassword: "boss-pass-123",
+      databaseUrl: url,
+      directUrl: url,
+    };
+    const first = await buildApp(config);
+    const res = await request(first.app)
+      .post("/api/auth/login")
+      .send({ email: "boss@example.com", password: "boss-pass-123" });
+    expect(res.status).toBe(200);
+    expect(res.body.user.role).toBe("admin");
+
+    await buildApp(config);
+    expect(
+      await prisma.user.count({ where: { email: "boss@example.com" } }),
+    ).toBe(1);
   });
 });
 

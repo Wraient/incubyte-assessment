@@ -29,6 +29,8 @@ export async function buildApp(config: Config = loadConfig()): Promise<BuiltApp>
       email: config.adminEmail,
       password: config.adminPassword,
     });
+  } else {
+    console.warn("ADMIN_EMAIL/ADMIN_PASSWORD not set; admin seed skipped");
   }
 
   const eventsService = new EventsService({

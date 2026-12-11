@@ -4,7 +4,13 @@ import type { AuthService } from "./auth.service";
 
 const credentialsSchema = z.object({
   email: z.string().trim().toLowerCase().email(),
-  password: z.string().min(8).max(128),
+  password: z
+    .string()
+    .min(8)
+    .max(128)
+    .refine((value) => Buffer.byteLength(value, "utf8") <= 72, {
+      message: "Password must be at most 72 bytes",
+    }),
 });
 
 export function createAuthRouter(service: AuthService): Router {

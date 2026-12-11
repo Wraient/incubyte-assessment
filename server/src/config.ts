@@ -3,14 +3,30 @@ import { dirname, resolve } from "node:path";
 import { config as loadDotenv } from "dotenv";
 import { z } from "zod";
 
+const emptyToUndefined = (value: unknown): unknown =>
+  value === "" ? undefined : value;
+
 const envSchema = z
   .object({
-    PORT: z.coerce.number().int().positive().default(3001),
+    PORT: z.coerce
+      .number()
+      .int()
+      .positive()
+      .default(3001),
     JWT_SECRET: z.string().min(32),
-    ADMIN_EMAIL: z.string().email().optional(),
-    ADMIN_PASSWORD: z.string().min(8).optional(),
-    DATABASE_URL: z.string().optional(),
-    DIRECT_URL: z.string().optional(),
+    ADMIN_EMAIL: z.preprocess(
+      emptyToUndefined,
+      z.string().email().optional(),
+    ),
+    ADMIN_PASSWORD: z.preprocess(
+      emptyToUndefined,
+      z.string().min(8).optional(),
+    ),
+    DATABASE_URL: z.preprocess(
+      emptyToUndefined,
+      z.string().optional(),
+    ),
+    DIRECT_URL: z.preprocess(emptyToUndefined, z.string().optional()),
   })
   .refine(
     (env) =>
@@ -39,7 +55,14 @@ export function loadConfig(): Config {
     }
   }
 
-  const env = envSchema.parse(process.env);
+  const parsed = envSchema.safeParse(process.env);
+  if (!parsed.success) {
+    const details = parsed.error.issues
+      .map((issue) => `${issue.path.join(".") || "env"}: ${issue.message}`)
+      .join("; ");
+    throw new Error(`Invalid configuration: ${details}`);
+  }
+  const env = parsed.data;
   return {
     port: env.PORT,
     jwtSecret: env.JWT_SECRET,

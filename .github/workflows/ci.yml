@@ -36,5 +36,6 @@ jobs:
         run: |
           npx prisma generate
           npx prisma migrate deploy
+      - run: npm run build --workspace=server
       - run: npm test --workspace=server
       - run: npm run build --workspace=web

@@ -1,4 +1,5 @@
-import type { PrismaClient } from "@prisma/client";
+import { Prisma, type PrismaClient } from "@prisma/client";
+import { AppError } from "../../shared/errors";
 import type { NewUser, UserRecord, UserRepository } from "./auth.port";
 
 export class PrismaUserRepository implements UserRepository {
@@ -14,6 +15,16 @@ export class PrismaUserRepository implements UserRepository {
   }
 
   async create(data: NewUser): Promise<UserRecord> {
-    return this.prisma.user.create({ data });
+    try {
+      return await this.prisma.user.create({ data });
+    } catch (err) {
+      if (
+        err instanceof Prisma.PrismaClientKnownRequestError &&
+        err.code === "P2002"
+      ) {
+        throw new AppError(409, "email_taken", "Email already registered");
+      }
+      throw err;
+    }
   }
 }

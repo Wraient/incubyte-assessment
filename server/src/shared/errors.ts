@@ -24,6 +24,13 @@ export function errorHandler(
     });
     return;
   }
+  const maybeStatus = (err as { status?: unknown } | null)?.status;
+  if (err instanceof SyntaxError && maybeStatus === 400) {
+    res.status(400).json({
+      error: { code: "validation_failed", message: "Malformed JSON body" },
+    });
+    return;
+  }
   if (err instanceof ZodError) {
     res.status(400).json({
       error: {

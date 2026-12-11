@@ -161,4 +161,12 @@ describe("AuthService.seedAdmin", () => {
     });
     expect(login.user.role).toBe("admin");
   });
+
+  it("rejects seeding when the email already belongs to a non-admin user", async () => {
+    const { service } = makeService();
+    await service.register({ email: "taken@example.com", password: "secret123" });
+    await expect(
+      service.seedAdmin({ email: "taken@example.com", password: "admin-secret" }),
+    ).rejects.toMatchObject({ status: 409, code: "admin_email_conflict" });
+  });
 });

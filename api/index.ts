@@ -7,7 +7,10 @@ export default async function handler(
   req: IncomingMessage,
   res: ServerResponse,
 ): Promise<void> {
-  builtPromise ??= buildApp();
+  builtPromise ??= buildApp().catch((err) => {
+    builtPromise = undefined;
+    throw err;
+  });
   const { app } = await builtPromise;
   const expressApp = app as unknown as (
     request: IncomingMessage,

@@ -12,10 +12,9 @@ import { PrismaUserRepository } from "../../src/modules/auth/prisma-user.reposit
 import { EventsService } from "../../src/modules/events/events.service";
 import { PrismaEventRepository } from "../../src/modules/events/prisma-event.repository";
 
-const url = process.env.TEST_DATABASE_URL ?? process.env.DIRECT_URL;
-if (!url) {
-  throw new Error("TEST_DATABASE_URL or DIRECT_URL must be set for integration tests");
-}
+import { requireTestDatabaseUrl } from "../support/testDatabase";
+
+const url = requireTestDatabaseUrl();
 
 const prisma = new PrismaClient({ datasources: { db: { url } } });
 const hasher = new BcryptHasher();
