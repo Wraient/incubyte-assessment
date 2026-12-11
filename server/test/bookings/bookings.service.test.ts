@@ -68,8 +68,12 @@ class FakeBookings implements BookingRepository {
     return this.booking && this.booking.userId === userId ? [this.booking] : [];
   }
 
-  async cancelAtomic(id: string, userId: string): Promise<BookingRecord> {
-    this.lastCancel = { id, userId };
+  async cancelAtomic(
+    id: string,
+    userId: string,
+    now?: Date,
+  ): Promise<BookingRecord> {
+    this.lastCancel = { id, userId, now } as never;
     if (!this.booking) throw new Error("preset booking required");
     return { ...this.booking, status: "cancelled" };
   }
@@ -201,7 +205,11 @@ describe("BookingsService.cancel", () => {
 
     const result = await service.cancel("user-1", "booking-1");
 
-    expect(bookings.lastCancel).toEqual({ id: "booking-1", userId: "user-1" });
+    expect(bookings.lastCancel).toEqual({
+      id: "booking-1",
+      userId: "user-1",
+      now: NOW,
+    });
     expect(result.status).toBe("cancelled");
   });
 

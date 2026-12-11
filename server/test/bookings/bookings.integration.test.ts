@@ -279,3 +279,161 @@ describe("POST /api/events/:id/book", () => {
     ).toBe(1);
   });
 });
+
+
+describe("cancel, my bookings, and delete guard", () => {
+  async function bookTickets(
+    eventId: string,
+    token: string,
+    tickets: number,
+  ) {
+    const res = await request(app)
+      .post(`/api/events/${eventId}/book`)
+      .set("Authorization", `Bearer ${token}`)
+      .send({ tickets });
+    expect(res.status).toBe(201);
+    return res.body as { id: string };
+  }
+
+  it("owner cancels once: seats restored, price fields unchanged, integrity holds", async () => {
+    const event = await createEvent({ code: "EVT-CXL", capacity: 10 });
+    const booked = await bookTickets(event.id, memberToken, 2);
+
+    const res = await request(app)
+      .post(`/api/bookings/${booked.id}/cancel`)
+      .set("Authorization", `Bearer ${memberToken}`);
+
+    expect(res.status).toBe(200);
+    expect(res.body.status).toBe("cancelled");
+    expect(res.body.unitPriceCents).toBe(1500);
+    expect(res.body.totalCents).toBe(3000);
+
+    const stored = await prisma.booking.findUnique({
+      where: { id: booked.id },
+    });
+    expect(stored?.status).toBe("cancelled");
+    expect(bookingsService.verifyIntegrity(stored as never)).toBe(true);
+    const after = await prisma.event.findUnique({ where: { id: event.id } });
+    expect(after?.seatsAvailable).toBe(10);
+  });
+
+  it("second cancel returns 409 and does not restore seats twice", async () => {
+    const event = await createEvent({ code: "EVT-CXL2", capacity: 10 });
+    const booked = await bookTickets(event.id, memberToken, 3);
+    const first = await request(app)
+      .post(`/api/bookings/${booked.id}/cancel`)
+      .set("Authorization", `Bearer ${memberToken}`);
+    expect(first.status).toBe(200);
+
+    const second = await request(app)
+      .post(`/api/bookings/${booked.id}/cancel`)
+      .set("Authorization", `Bearer ${memberToken}`);
+    expect(second.status).toBe(409);
+    expect(second.body.error.code).toBe("already_cancelled");
+
+    const after = await prisma.event.findUnique({ where: { id: event.id } });
+    expect(after?.seatsAvailable).toBe(10);
+  });
+
+  it("non-owner cancel returns 403 and leaves the booking confirmed", async () => {
+    const event = await createEvent({ code: "EVT-CXL3", capacity: 10 });
+    const booked = await bookTickets(event.id, memberToken, 1);
+
+    const res = await request(app)
+      .post(`/api/bookings/${booked.id}/cancel`)
+      .set("Authorization", `Bearer ${member2Token}`);
+    expect(res.status).toBe(403);
+    expect(res.body.error.code).toBe("not_owner");
+
+    const stored = await prisma.booking.findUnique({
+      where: { id: booked.id },
+    });
+    expect(stored?.status).toBe("confirmed");
+    const after = await prisma.event.findUnique({ where: { id: event.id } });
+    expect(after?.seatsAvailable).toBe(9);
+  });
+
+  it("cancel after event start returns 409 already_started", async () => {
+    const event = await createEvent({ code: "EVT-CXL4", capacity: 10 });
+    const booked = await bookTickets(event.id, memberToken, 1);
+    await prisma.event.update({
+      where: { id: event.id },
+      data: { startsAt: new Date(Date.now() - DAY) },
+    });
+
+    const res = await request(app)
+      .post(`/api/bookings/${booked.id}/cancel`)
+      .set("Authorization", `Bearer ${memberToken}`);
+    expect(res.status).toBe(409);
+    expect(res.body.error.code).toBe("already_started");
+
+    const stored = await prisma.booking.findUnique({
+      where: { id: booked.id },
+    });
+    expect(stored?.status).toBe("confirmed");
+  });
+
+  it("unknown booking cancel returns 404 and anonymous requests return 401", async () => {
+    const missing = await request(app)
+      .post("/api/bookings/00000000-0000-0000-0000-000000000000/cancel")
+      .set("Authorization", `Bearer ${memberToken}`);
+    expect(missing.status).toBe(404);
+    expect(missing.body.error.code).toBe("booking_not_found");
+
+    const anonList = await request(app).get("/api/bookings/me");
+    expect(anonList.status).toBe(401);
+    const anonCancel = await request(app).post(
+      "/api/bookings/00000000-0000-0000-0000-000000000000/cancel",
+    );
+    expect(anonCancel.status).toBe(401);
+  });
+
+  it("my bookings returns only the caller's bookings newest first", async () => {
+    const eventA = await createEvent({ code: "EVT-MINE-A", capacity: 10 });
+    const eventB = await createEvent({ code: "EVT-MINE-B", capacity: 10 });
+    const mine1 = await bookTickets(eventA.id, memberToken, 1);
+    const mine2 = await bookTickets(eventB.id, memberToken, 1);
+    const theirs = await bookTickets(eventA.id, member2Token, 1);
+
+    const res = await request(app)
+      .get("/api/bookings/me")
+      .set("Authorization", `Bearer ${memberToken}`);
+    expect(res.status).toBe(200);
+    const ids = (res.body as Array<{ id: string }>).map((b) => b.id);
+    expect(ids).toContain(mine1.id);
+    expect(ids).toContain(mine2.id);
+    expect(ids).not.toContain(theirs.id);
+    const times = (res.body as Array<{ createdAt: string }>).map((b) =>
+      new Date(b.createdAt).getTime(),
+    );
+    expect(times).toEqual([...times].sort((a, b) => b - a));
+  });
+
+  it("delete is blocked by cancelled-only bookings and by confirmed bookings", async () => {
+    const cancelledEvent = await createEvent({
+      code: "EVT-DEL-CXL",
+      capacity: 10,
+    });
+    const booked = await bookTickets(cancelledEvent.id, memberToken, 1);
+    await request(app)
+      .post(`/api/bookings/${booked.id}/cancel`)
+      .set("Authorization", `Bearer ${memberToken}`);
+
+    const blockedCancelled = await request(app)
+      .delete(`/api/events/${cancelledEvent.id}`)
+      .set("Authorization", `Bearer ${adminToken}`);
+    expect(blockedCancelled.status).toBe(409);
+    expect(blockedCancelled.body.error.code).toBe("has_bookings");
+
+    const confirmedEvent = await createEvent({
+      code: "EVT-DEL-CONF",
+      capacity: 10,
+    });
+    await bookTickets(confirmedEvent.id, memberToken, 1);
+    const blockedConfirmed = await request(app)
+      .delete(`/api/events/${confirmedEvent.id}`)
+      .set("Authorization", `Bearer ${adminToken}`);
+    expect(blockedConfirmed.status).toBe(409);
+    expect(blockedConfirmed.body.error.code).toBe("has_bookings");
+  });
+});
