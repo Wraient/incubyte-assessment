@@ -34,7 +34,6 @@ function stubFetchWithEvents(events: unknown[]) {
       }),
     ),
   );
-  void url;
 }
 
 function renderPage() {
@@ -48,9 +47,9 @@ function renderPage() {
 }
 
 beforeEach(() => {
-  localStorage.clear();
-  localStorage.setItem("incubyte-token", "test-token");
-  localStorage.setItem(
+  window.localStorage.clear();
+  window.localStorage.setItem("incubyte-token", "test-token");
+  window.localStorage.setItem(
     "incubyte-user",
     JSON.stringify({ id: "user-1", email: "a@example.com", role: "user" }),
   );

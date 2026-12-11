@@ -41,7 +41,7 @@ describe("BookingDialog", () => {
       );
     });
     vi.stubGlobal("fetch", fetchMock);
-    localStorage.setItem("incubyte-token", "test-token");
+    window.localStorage.setItem("incubyte-token", "test-token");
 
     const onBooked = vi.fn();
     render(
