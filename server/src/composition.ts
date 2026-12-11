@@ -5,10 +5,14 @@ import { prisma } from "./infra/prisma";
 import { BcryptHasher, JwtTokenSigner } from "./modules/auth/auth.adapters";
 import { AuthService } from "./modules/auth/auth.service";
 import { PrismaUserRepository } from "./modules/auth/prisma-user.repository";
+import { EventsService } from "./modules/events/events.service";
+import { PrismaEventRepository } from "./modules/events/prisma-event.repository";
+import { SystemClock } from "./shared/clock";
 
 export interface BuiltApp {
   app: Express;
   authService: AuthService;
+  eventsService: EventsService;
   tokenSigner: JwtTokenSigner;
 }
 
@@ -27,9 +31,15 @@ export async function buildApp(config: Config = loadConfig()): Promise<BuiltApp>
     });
   }
 
+  const eventsService = new EventsService({
+    events: new PrismaEventRepository(prisma),
+    clock: new SystemClock(),
+  });
+
   return {
-    app: createApp({ authService }),
+    app: createApp({ authService, eventsService, tokenSigner }),
     authService,
+    eventsService,
     tokenSigner,
   };
 }
