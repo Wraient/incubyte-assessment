@@ -13,9 +13,12 @@ date; contents are the harness-native JSONL logs, copied verbatim.
 - `2026-12-12-muse-ember-session.jsonl` — Muse Ember session from the
   final blocked run (filesystem/network outage investigation).
 - `2026-12-12-muse-ember-continuation-session.jsonl` — continuation
-  session that recovered the work, verified the build, and finished
-  Slice 7. Exported before the final submission commits, so it ends
+  session that recovered the work, verified the build, finished
+  Slice 7, deployed the Stubly redesign, and added the event-details
+  slice. Exported before the final submission commits, so it ends
   just before them; the T3 thread record itself is complete in T3 Code.
+- `2026-12-12-codex-stubly-redesign-session.jsonl` — Codex session for
+  the Stubly UI redesign (ticket reveal, instant catalogue, artwork).
 
 Secrets were masked in terminal output at the source (database URLs,
 signing keys), so these exports contain no live credentials. Short-lived
