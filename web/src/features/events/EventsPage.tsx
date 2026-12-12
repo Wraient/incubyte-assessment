@@ -1,252 +1,262 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { useNavigate } from "react-router-dom";
+import { useState } from "react";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
 import {
-  EmptyState,
-  ErrorBanner,
-  LoadingState,
-  inputClass,
-  primaryButtonClass,
-  secondaryButtonClass,
-} from "../../components/ui";
-import { api, errorMessage, type EventItem, type SearchParams } from "../../lib/api-client";
-import { formatDateTime, formatMoney } from "../../lib/format";
+  ArrowRight,
+  CalendarDays,
+  ChevronLeft,
+  ChevronRight,
+  Heart,
+  MapPin,
+  SlidersHorizontal,
+  Sparkles,
+  X,
+} from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import { EmptyState, ErrorBanner, inputClass } from "../../components/ui";
+import { errorMessage, type EventItem } from "../../lib/api-client";
+import { artwork, when, formatMoney } from "../../lib/format";
+import { catalogue, updateTicket } from "../../lib/queries";
 import { useAuth } from "../../lib/auth-store";
 import { BookingDialog } from "./BookingDialog";
 
-interface FilterState {
-  name: string;
-  venue: string;
-  category: string;
-  from: string;
-  to: string;
-  minPrice: string;
-  maxPrice: string;
-}
-
-const emptyFilters: FilterState = {
-  name: "",
-  venue: "",
-  category: "",
-  from: "",
-  to: "",
-  minPrice: "",
-  maxPrice: "",
-};
-
-function toSearchParams(filters: FilterState): SearchParams | null {
-  const hasAny = Object.values(filters).some((value) => value.trim() !== "");
-  if (!hasAny) return null;
-  const params: SearchParams = {};
-  if (filters.name.trim()) params.name = filters.name.trim();
-  if (filters.venue.trim()) params.venue = filters.venue.trim();
-  if (filters.category.trim()) params.category = filters.category.trim();
-  if (filters.from) params.from = new Date(filters.from).toISOString();
-  if (filters.to) params.to = new Date(filters.to).toISOString();
-  if (filters.minPrice.trim()) {
-    params.minPriceCents = Math.round(Number(filters.minPrice) * 100);
-  }
-  if (filters.maxPrice.trim()) {
-    params.maxPriceCents = Math.round(Number(filters.maxPrice) * 100);
-  }
-  return params;
-}
-
+const blank = { venue: "", category: "", from: "", to: "", min: "", max: "" };
 export function EventsPage() {
-  const auth = useAuth();
-  const navigate = useNavigate();
-  const [events, setEvents] = useState<EventItem[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [filters, setFilters] = useState<FilterState>(emptyFilters);
-  const [selected, setSelected] = useState<EventItem | null>(null);
-
-  const load = useCallback(async (active: FilterState) => {
-    setLoading(true);
-    setError(null);
-    try {
-      const params = toSearchParams(active);
-      const result = params ? await api.searchEvents(params) : await api.listEvents();
-      setEvents(result);
-    } catch (err) {
-      setError(errorMessage(err));
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    void load(emptyFilters);
-  }, [load]);
-
-  const submitSearch = (event: FormEvent) => {
-    event.preventDefault();
-    void load(filters);
-  };
-
-  const clearFilters = () => {
-    setFilters(emptyFilters);
-    void load(emptyFilters);
-  };
-
-  const now = Date.now();
-
-  return (
-    <div className="mx-auto max-w-6xl px-4 py-8">
-      <h1 className="text-3xl font-bold tracking-tight">Upcoming events</h1>
-
-      <form
-        className="mt-6 grid grid-cols-2 gap-3 rounded-2xl border border-neutral-200 bg-white p-4 md:grid-cols-4"
-        onSubmit={submitSearch}
+  const { user } = useAuth(),
+    navigate = useNavigate(),
+    location = useLocation(),
+    { eventId } = useParams();
+  const { data: events = [], isPending, isFetching, error, refetch } = useQuery(catalogue);
+  const search = new URLSearchParams(location.search);
+  const q = search.get("q")?.trim().toLowerCase() || "";
+  const savedOnly = location.pathname === "/saved";
+  const [saved, setSaved] = useState<string[]>(() =>
+    JSON.parse(localStorage.getItem("stubly:saved") ?? "[]"),
+  );
+  const [filters, setFilters] = useState(blank);
+  const [expanded, expand] = useState(false);
+  const [slide, setSlide] = useState(0);
+  const active = Object.values(filters).filter(Boolean).length;
+  const matches = events.filter(
+    (e) =>
+      (!savedOnly || saved.includes(e.id)) &&
+      [e.name, e.category, e.venue].some((v) => v.toLowerCase().includes(q)) &&
+      (!filters.category || e.category === filters.category) &&
+      e.venue.toLowerCase().includes(filters.venue.toLowerCase()) &&
+      (!filters.from || Date.parse(e.startsAt) >= Date.parse(filters.from)) &&
+      (!filters.to || Date.parse(e.startsAt) <= Date.parse(filters.to)) &&
+      (!filters.min || e.priceCents >= Math.round(+filters.min * 100)) &&
+      (!filters.max || e.priceCents <= Math.round(+filters.max * 100)),
+  );
+  const featured = events
+    .filter((e) => e.seatsAvailable && Date.parse(e.startsAt) > Date.now())
+    .sort((a, b) => Number(b.category === "music") - Number(a.category === "music"));
+  const hero =
+    !q && !savedOnly && !active && events.length > 1 && featured.length > 0
+      ? featured[slide % featured.length]
+      : undefined;
+  const selected = events.find((e) => e.id === eventId);
+  const saveButton = (e: EventItem) => {
+    const liked = saved.includes(e.id);
+    return (
+      <button
+        className="like"
+        aria-label={(liked ? "Unsave " : "Save ") + e.name}
+        aria-pressed={liked}
+        onClick={() => {
+          const next = liked ? saved.filter((id) => id !== e.id) : [...saved, e.id];
+          setSaved(next);
+          localStorage.setItem("stubly:saved", JSON.stringify(next));
+        }}
       >
-        <label className="text-xs font-medium text-neutral-500">
-          Search name
-          <input
-            className={inputClass}
-            value={filters.name}
-            onChange={(e) => setFilters({ ...filters, name: e.target.value })}
-            placeholder="Jazz"
-          />
-        </label>
-        <label className="text-xs font-medium text-neutral-500">
-          Venue
-          <input
-            className={inputClass}
-            value={filters.venue}
-            onChange={(e) => setFilters({ ...filters, venue: e.target.value })}
-            placeholder="Blue Room"
-          />
-        </label>
-        <label className="text-xs font-medium text-neutral-500">
-          Category
-          <input
-            className={inputClass}
-            value={filters.category}
-            onChange={(e) => setFilters({ ...filters, category: e.target.value })}
-            placeholder="music"
-          />
-        </label>
-        <label className="text-xs font-medium text-neutral-500">
-          From
-          <input
-            className={inputClass}
-            type="datetime-local"
-            value={filters.from}
-            onChange={(e) => setFilters({ ...filters, from: e.target.value })}
-          />
-        </label>
-        <label className="text-xs font-medium text-neutral-500">
-          To
-          <input
-            className={inputClass}
-            type="datetime-local"
-            value={filters.to}
-            onChange={(e) => setFilters({ ...filters, to: e.target.value })}
-          />
-        </label>
-        <label className="text-xs font-medium text-neutral-500">
-          Min price ($)
-          <input
-            className={inputClass}
-            min="0"
-            step="0.01"
-            type="number"
-            value={filters.minPrice}
-            onChange={(e) => setFilters({ ...filters, minPrice: e.target.value })}
-          />
-        </label>
-        <label className="text-xs font-medium text-neutral-500">
-          Max price ($)
-          <input
-            className={inputClass}
-            min="0"
-            step="0.01"
-            type="number"
-            value={filters.maxPrice}
-            onChange={(e) => setFilters({ ...filters, maxPrice: e.target.value })}
-          />
-        </label>
-        <div className="flex items-end gap-2">
-          <button className={primaryButtonClass} type="submit">
-            Search
+        <Heart size={18} fill={liked ? "currentColor" : "none"} />
+      </button>
+    );
+  };
+  const open = (event: EventItem) =>
+    navigate("/events/" + event.id, { state: { from: location.pathname + location.search } });
+  const close = () => (location.state?.from ? navigate(-1) : navigate("/", { replace: true }));
+  const field = (key: keyof typeof blank, label: string, type = "text") => (
+    <label>
+      {label}
+      <input
+        type={type}
+        min={type === "number" ? 0 : undefined}
+        className={inputClass}
+        value={filters[key]}
+        onChange={(e) => setFilters({ ...filters, [key]: e.target.value })}
+      />
+    </label>
+  );
+  return (
+    <section className="wrap browse">
+      {error && (
+        <div role="alert">
+          {errorMessage(error)}{" "}
+          <button className="underline" onClick={() => void refetch()}>
+            Retry
           </button>
-          <button className={secondaryButtonClass} onClick={clearFilters} type="button">
-            Clear
-          </button>
-        </div>
-      </form>
-
-      <div className="mt-6">
-        <ErrorBanner error={error} />
-      </div>
-
-      {loading ? (
-        <LoadingState label="Loading events…" />
-      ) : events.length === 0 ? (
-        <EmptyState>No upcoming events match your search.</EmptyState>
-      ) : (
-        <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {events.map((event) => {
-            const started = new Date(event.startsAt).getTime() <= now;
-            const soldOut = event.seatsAvailable <= 0;
-            const disabled = started || soldOut;
-            return (
-              <article
-                className="rounded-2xl border border-neutral-200 bg-white p-5 shadow-sm"
-                key={event.id}
-              >
-                <div className="flex items-start justify-between gap-3">
-                  <h2 className="font-semibold">{event.name}</h2>
-                  <span className="rounded-full bg-neutral-100 px-2 py-0.5 text-xs text-neutral-600">
-                    {event.category}
-                  </span>
-                </div>
-                <p className="mt-1 text-sm text-neutral-500">
-                  {formatDateTime(event.startsAt)}
-                </p>
-                <p className="text-sm text-neutral-500">{event.venue}</p>
-                <div className="mt-4 flex items-end justify-between">
-                  <div>
-                    <p className="font-semibold">{formatMoney(event.priceCents)}</p>
-                    <p className="text-xs text-neutral-500">
-                      {soldOut ? "Sold out" : `${event.seatsAvailable} seats left`}
-                    </p>
-                  </div>
-                  <button
-                    className={primaryButtonClass}
-                    disabled={disabled}
-                    onClick={() => {
-                      if (!auth.user) {
-                        navigate("/login");
-                      } else {
-                        setSelected(event);
-                      }
-                    }}
-                    type="button"
-                  >
-                    Book
-                  </button>
-                </div>
-                {started ? (
-                  <p className="mt-2 text-right text-xs text-neutral-400">
-                    Already started
-                  </p>
-                ) : null}
-              </article>
-            );
-          })}
         </div>
       )}
-
-      {selected ? (
+      {isPending && <div className="hero skeleton" aria-label="Loading events" role="status" />}
+      {hero && (
+        <div
+          className={"hero " + (artwork(hero.name, hero.category) === "/music.webp" ? "jazz" : "")}
+        >
+          <img key={hero.id} src={artwork(hero.name, hero.category)} alt="" />
+          <div className="copy" key={"copy" + hero.id}>
+            <div className="featured">
+              <Sparkles size={18} fill="currentColor" />
+              Featured event
+            </div>
+            <h1 className={hero.name.length > 13 ? "long" : ""}>{hero.name}</h1>
+            <div className="facts">
+              <span>
+                <CalendarDays />
+                {when(hero.startsAt)}
+              </span>
+              <span>
+                <MapPin />
+                {hero.venue}
+              </span>
+            </div>
+            <div className="heroActions">
+              <button className="solid" onClick={() => open(hero)}>
+                Get tickets <ArrowRight size={19} />
+              </button>
+              {saveButton(hero)}
+            </div>
+          </div>
+          {featured.length > 1 && (
+            <div className="arrows">
+              {[-1, 1].map((n) => (
+                <button
+                  key={n}
+                  aria-label={n < 0 ? "Previous event" : "Next event"}
+                  onClick={() => setSlide((slide + n + featured.length) % featured.length)}
+                >
+                  {n < 0 ? <ChevronLeft /> : <ChevronRight />}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+      <div className="heading">
+        <h2>{savedOnly ? "Saved events" : q ? "Search results" : "Upcoming events"}</h2>
+        <button className="outlineBtn" aria-expanded={expanded} onClick={() => expand(!expanded)}>
+          <SlidersHorizontal size={17} />
+          Filters {active || ""}
+        </button>
+      </div>
+      {expanded && (
+        <div className="filters">
+          {field("venue", "Venue")}
+          <label>
+            Category
+            <select
+              className={inputClass}
+              value={filters.category}
+              onChange={(e) => setFilters({ ...filters, category: e.target.value })}
+            >
+              <option value="">All</option>
+              {[...new Set(events.map((e) => e.category))].map((c) => (
+                <option key={c}>{c}</option>
+              ))}
+            </select>
+          </label>
+          {field("from", "From", "datetime-local")}
+          {field("to", "To", "datetime-local")}
+          {field("min", "Min price ($)", "number")}
+          {field("max", "Max price ($)", "number")}
+          <button onClick={() => setFilters(blank)}>Reset</button>
+          <button aria-label="Close filters" onClick={() => expand(false)}>
+            <X size={18} />
+          </button>
+        </div>
+      )}
+      {eventId && !selected && !isFetching && !error && (
+        <ErrorBanner error="This event is no longer available." />
+      )}
+      {isPending ? (
+        <div className="shows">
+          {[1, 2, 3, 4].map((i) => (
+            <div key={i} className="poster skeleton" />
+          ))}
+        </div>
+      ) : !matches.length && !error ? (
+        <EmptyState>
+          {savedOnly && !saved.length ? "No saved events yet." : "No matching events."}{" "}
+          <button
+            className="underline"
+            onClick={() => {
+              setFilters(blank);
+              navigate("/");
+            }}
+          >
+            All events
+          </button>
+        </EmptyState>
+      ) : (
+        <div className="shows">
+          {matches
+            .filter((e) => e.id !== hero?.id)
+            .map((e) => {
+              const reason =
+                Date.parse(e.startsAt) <= Date.now()
+                  ? "Already started"
+                  : !e.seatsAvailable
+                    ? "Sold out"
+                    : "";
+              const date = new Date(e.startsAt);
+              return (
+                <article className="show" key={e.id}>
+                  <button
+                    className="showBody"
+                    aria-label="Book"
+                    aria-describedby={e.id}
+                    disabled={!!reason}
+                    onClick={() => open(e)}
+                  >
+                    <div className="poster">
+                      <img alt="" src={artwork(e.name, e.category)} />
+                      <time>
+                        {date.toLocaleString("en-US", { month: "short" })}
+                        <b>{date.getDate()}</b>
+                      </time>
+                    </div>
+                    <h3 id={e.id}>{e.name}</h3>
+                    <p>{when(e.startsAt)}</p>
+                    <p>{e.venue}</p>
+                    <strong>{reason || (e.priceCents ? formatMoney(e.priceCents) : "Free")}</strong>
+                  </button>
+                  {saveButton(e)}
+                </article>
+              );
+            })}
+        </div>
+      )}
+      {selected && (
         <BookingDialog
+          key={selected.id}
           event={selected}
-          onClose={() => setSelected(null)}
-          onBooked={() => {
-            setSelected(null);
-            void load(filters);
+          initialCount={location.state?.count}
+          onClose={close}
+          onLogin={
+            user
+              ? undefined
+              : (count) =>
+                  navigate("/login", {
+                    state: { returnTo: location.pathname, count },
+                    replace: true,
+                  })
+          }
+          onBooked={(ticket) => {
+            if (!user) return;
+            updateTicket(user.id, { ...ticket, event: selected });
+            navigate("/my-bookings/" + ticket.id, { replace: true, state: { purchased: true } });
           }}
         />
-      ) : null}
-    </div>
+      )}
+    </section>
   );
 }

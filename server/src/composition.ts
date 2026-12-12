@@ -52,7 +52,6 @@ export async function buildApp(config: Config = loadConfig()): Promise<BuiltApp>
     config.bookingSigningKeyVersion,
   );
   const bookingsService = new BookingsService({
-    events: eventRepository,
     bookings: new PrismaBookingRepository(prisma, bookingSigner),
     signer: bookingSigner,
     clock,

@@ -7,56 +7,24 @@ import type {
   BookingWithEvent,
   CreateBookingCommand,
 } from "../../src/modules/bookings/bookings.port";
-import type {
-  EventRecord,
-  EventRepository,
-} from "../../src/modules/events/events.port";
+import { AppError } from "../../src/shared/errors";
 
 const NOW = new Date("2026-12-20T00:00:00.000Z");
-const FUTURE = new Date("2027-01-01T18:00:00.000Z");
-const PAST = new Date("2026-01-01T18:00:00.000Z");
 
-class FakeEvents implements EventRepository {
-  event: EventRecord | null = null;
-
-  async findById(): Promise<EventRecord | null> {
-    return this.event;
-  }
-  async findByCode(): Promise<EventRecord | null> {
-    return null;
-  }
-  async listUpcoming(): Promise<EventRecord[]> {
-    return [];
-  }
-  async search(): Promise<EventRecord[]> {
-    return [];
-  }
-  async createWithPrice(): Promise<EventRecord> {
-    throw new Error("unused");
-  }
-  async updateWithPrice(): Promise<EventRecord | null> {
-    return null;
-  }
-  async deleteById(): Promise<boolean> {
-    return false;
-  }
-  async addSeats(): Promise<EventRecord | null> {
-    return null;
-  }
-  async currentPriceHistory() {
-    return null;
-  }
-}
-
+// Mirrors the real PrismaBookingRepository contract: existence, ownership,
+// status, and start-time checks happen inside the atomic commands.
 class FakeBookings implements BookingRepository {
   booking: BookingRecord | null = null;
+  createError: AppError | null = null;
+  eventStarted = false;
   lastCommand: CreateBookingCommand | null = null;
-  lastCancel: { id: string; userId: string } | null = null;
+  lastCancel: { id: string; userId: string; now: Date } | null = null;
 
   async createBookingAtomic(
     command: CreateBookingCommand,
   ): Promise<BookingRecord> {
     this.lastCommand = command;
+    if (this.createError) throw this.createError;
     if (!this.booking) throw new Error("preset booking required");
     return this.booking;
   }
@@ -82,10 +50,21 @@ class FakeBookings implements BookingRepository {
   async cancelAtomic(
     id: string,
     userId: string,
-    now?: Date,
+    now: Date,
   ): Promise<BookingRecord> {
-    this.lastCancel = { id, userId, now } as never;
-    if (!this.booking) throw new Error("preset booking required");
+    this.lastCancel = { id, userId, now };
+    if (!this.booking) {
+      throw new AppError(404, "booking_not_found", "Booking not found");
+    }
+    if (this.booking.userId !== userId) {
+      throw new AppError(403, "not_owner", "Booking belongs to another user");
+    }
+    if (this.booking.status !== "confirmed") {
+      throw new AppError(409, "already_cancelled", "Booking already cancelled");
+    }
+    if (this.eventStarted) {
+      throw new AppError(409, "already_started", "Event has already started");
+    }
     return { ...this.booking, status: "cancelled" };
   }
 }
@@ -98,23 +77,6 @@ const fakeSigner = {
     return keyVersion === 1 && hmac === `hmac:${fields.priceHistoryId}:${fields.totalCents}`;
   },
 };
-
-function futureEvent(overrides: Partial<EventRecord> = {}): EventRecord {
-  return {
-    id: "event-1",
-    code: "EVT-001",
-    name: "Jazz Night",
-    venue: "Blue Room",
-    category: "music",
-    startsAt: FUTURE,
-    priceCents: 1500,
-    capacity: 100,
-    seatsAvailable: 100,
-    createdById: "admin-1",
-    createdAt: NOW,
-    ...overrides,
-  };
-}
 
 function confirmedBooking(
   overrides: Partial<BookingRecord> = {},
@@ -136,21 +98,18 @@ function confirmedBooking(
 }
 
 function makeService() {
-  const events = new FakeEvents();
   const bookings = new FakeBookings();
   const service = new BookingsService({
-    events,
     bookings,
     signer: fakeSigner,
     clock: { now: () => NOW },
   });
-  return { events, bookings, service };
+  return { bookings, service };
 }
 
 describe("BookingsService.book", () => {
   it("delegates one atomic command and returns the booking DTO", async () => {
-    const { events, bookings, service } = makeService();
-    events.event = futureEvent();
+    const { bookings, service } = makeService();
     bookings.booking = confirmedBooking();
 
     const result = await service.book("user-1", "event-1", 2);
@@ -172,31 +131,35 @@ describe("BookingsService.book", () => {
     expect(result).not.toHaveProperty("snapshotHmac");
   });
 
-  it("rejects unknown event, started event, and sold out before the repository", async () => {
-    const { events, bookings, service } = makeService();
+  it("propagates repository errors for unknown, started, and sold-out events", async () => {
+    const { bookings, service } = makeService();
 
+    bookings.createError = new AppError(404, "event_not_found", "Event not found");
     await expect(service.book("user-1", "missing", 1)).rejects.toMatchObject({
       status: 404,
       code: "event_not_found",
     });
 
-    events.event = futureEvent({ startsAt: PAST });
+    bookings.createError = new AppError(
+      409,
+      "already_started",
+      "Event has already started",
+    );
     await expect(service.book("user-1", "event-1", 1)).rejects.toMatchObject({
       status: 409,
       code: "already_started",
     });
 
-    events.event = futureEvent({ seatsAvailable: 1 });
+    bookings.createError = new AppError(409, "sold_out", "Not enough seats left");
     await expect(service.book("user-1", "event-1", 2)).rejects.toMatchObject({
       status: 409,
       code: "sold_out",
     });
-    expect(bookings.lastCommand).toBeNull();
   });
 
-  it("rejects non-positive and fractional ticket counts with 400", async () => {
-    const { events, service } = makeService();
-    events.event = futureEvent();
+  it("rejects non-positive and fractional ticket counts with 400 before the repository", async () => {
+    const { bookings, service } = makeService();
+    bookings.booking = confirmedBooking();
     await expect(service.book("user-1", "event-1", 0)).rejects.toMatchObject({
       status: 400,
       code: "invalid_tickets",
@@ -205,13 +168,13 @@ describe("BookingsService.book", () => {
       status: 400,
       code: "invalid_tickets",
     });
+    expect(bookings.lastCommand).toBeNull();
   });
 });
 
 describe("BookingsService.cancel", () => {
   it("cancels through the atomic repository command for the owner", async () => {
-    const { events, bookings, service } = makeService();
-    events.event = futureEvent();
+    const { bookings, service } = makeService();
     bookings.booking = confirmedBooking();
 
     const result = await service.cancel("user-1", "booking-1");
@@ -225,8 +188,7 @@ describe("BookingsService.cancel", () => {
   });
 
   it("rejects non-owner, already cancelled, started, and unknown bookings", async () => {
-    const { events, bookings, service } = makeService();
-    events.event = futureEvent();
+    const { bookings, service } = makeService();
     bookings.booking = confirmedBooking();
 
     await expect(service.cancel("user-2", "booking-1")).rejects.toMatchObject({
@@ -241,13 +203,14 @@ describe("BookingsService.cancel", () => {
     });
 
     bookings.booking = confirmedBooking();
-    events.event = futureEvent({ startsAt: PAST });
+    bookings.eventStarted = true;
     await expect(service.cancel("user-1", "booking-1")).rejects.toMatchObject({
       status: 409,
       code: "already_started",
     });
 
     bookings.booking = null;
+    bookings.eventStarted = false;
     await expect(service.cancel("user-1", "missing")).rejects.toMatchObject({
       status: 404,
       code: "booking_not_found",

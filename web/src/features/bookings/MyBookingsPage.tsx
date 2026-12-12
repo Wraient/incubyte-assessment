@@ -1,169 +1,174 @@
-import { useCallback, useEffect, useState } from "react";
-import { Link } from "react-router-dom";
-import {
-  EmptyState,
-  ErrorBanner,
-  LoadingState,
-  secondaryButtonClass,
-} from "../../components/ui";
-import {
-  api,
-  errorMessage,
-  type BookingItem,
-  type EventItem,
-} from "../../lib/api-client";
-import { formatDateTime, formatMoney } from "../../lib/format";
+import { useEffect, useState } from "react";
+import { Link, Navigate, useLocation, useParams } from "react-router-dom";
+import { useQuery } from "@tanstack/react-query";
+import { ArrowLeft, CalendarDays, CheckCircle2, ChevronRight, MapPin, Printer } from "lucide-react";
+import { ShareEvent } from "../../components/ShareEvent";
+import { EmptyState, ErrorBanner, LoadingState } from "../../components/ui";
+import { api, errorMessage, type BookingItem } from "../../lib/api-client";
 import { useAuth } from "../../lib/auth-store";
+import { artwork, formatMoney, formatDateTime, when } from "../../lib/format";
+import { mine, updateTicket } from "../../lib/queries";
 
 export function MyBookingsPage() {
-  const auth = useAuth();
-  const [bookings, setBookings] = useState<BookingItem[]>([]);
-  const [eventsById, setEventsById] = useState<Map<string, EventItem>>(new Map());
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [confirmingId, setConfirmingId] = useState<string | null>(null);
-  const [busyId, setBusyId] = useState<string | null>(null);
+  const { user } = useAuth(),
+    { ticketId } = useParams(),
+    location = useLocation();
+  const {
+    data = [],
+    error,
+    isPending,
+    refetch,
+  } = useQuery({
+    ...mine(user?.id ?? ""),
+    enabled: !!user,
+    refetchOnMount: ticketId && location.state?.purchased ? false : true,
+  });
+  if (!user) return <Navigate replace to="/login" state={{ returnTo: location.pathname }} />;
+  const selected = data.find((b) => b.id === ticketId);
+  return (
+    <section className="wallet wrap">
+      {ticketId ? (
+        <Link className="back" to="/my-bookings">
+          <ArrowLeft size={18} />
+          My tickets
+        </Link>
+      ) : (
+        <h2>My tickets</h2>
+      )}
+      {error && (
+        <>
+          <ErrorBanner error={errorMessage(error)} />
+          <button className="underline" onClick={() => void refetch()}>
+            Retry
+          </button>
+        </>
+      )}
+      {isPending ? (
+        <LoadingState label="Loading tickets…" />
+      ) : selected ? (
+        <Ticket key={selected.id} userId={user.id} booking={selected} />
+      ) : ticketId || !data.length ? (
+        !error && (
+          <EmptyState>
+            {ticketId ? "Ticket unavailable." : "No tickets yet."}{" "}
+            <Link className="underline" to="/">
+              Browse events
+            </Link>
+          </EmptyState>
+        )
+      ) : (
+        data.map((b) => (
+          <Link className="stub" key={b.id} to={"/my-bookings/" + b.id}>
+            <img src={artwork(b.event?.name ?? "")} alt="" />
+            <div>
+              <h3>{b.event?.name}</h3>
+              <p>{b.event && when(b.event.startsAt)}</p>
+              <p>{b.event?.venue}</p>
+              <b>
+                {b.status === "cancelled"
+                  ? "Cancelled"
+                  : b.tickets + " × " + formatMoney(b.unitPriceCents)}
+              </b>
+            </div>
+            <ChevronRight />
+          </Link>
+        ))
+      )}
+    </section>
+  );
+}
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const [mine, events] = await Promise.all([
-        api.myBookings(),
-        api.listEvents().catch(() => [] as EventItem[]),
-      ]);
-      setBookings(mine);
-      setEventsById(new Map(events.map((event) => [event.id, event])));
-    } catch (err) {
-      setError(errorMessage(err));
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
+function Ticket({ booking: b, userId }: { booking: BookingItem; userId: string }) {
+  const [confirm, setConfirm] = useState(false),
+    [busy, setBusy] = useState(false),
+    [error, setError] = useState<string | null>(null);
+  const location = useLocation();
+  const [fresh, setFresh] = useState(!!location.state?.purchased && b.status === "confirmed");
   useEffect(() => {
-    if (auth.user) void load();
-    else setLoading(false);
-  }, [auth.user, load]);
-
-  const cancel = async (bookingId: string) => {
-    setBusyId(bookingId);
+    if (!fresh) return;
+    const timer = setTimeout(() => setFresh(false), 1700);
+    return () => clearTimeout(timer);
+  }, [fresh]);
+  const cancel = async () => {
+    setBusy(true);
     setError(null);
     try {
-      await api.cancelBooking(bookingId);
-      setConfirmingId(null);
-      await load();
+      const updated = await api.cancelBooking(b.id);
+      updateTicket(userId, { ...updated, event: b.event });
+      setConfirm(false);
     } catch (err) {
       setError(errorMessage(err));
     } finally {
-      setBusyId(null);
+      setBusy(false);
     }
   };
-
-  if (!auth.user) {
-    return (
-      <div className="mx-auto max-w-3xl px-4 py-12 text-center">
-        <p className="text-neutral-600">Log in to see your bookings.</p>
-        <Link className="mt-3 inline-block font-medium underline" to="/login">
-          Go to login
-        </Link>
-      </div>
-    );
-  }
-
+  const show = b.event!;
+  const valid = b.status === "confirmed";
   return (
-    <div className="mx-auto max-w-3xl px-4 py-8">
-      <h1 className="text-3xl font-bold tracking-tight">My bookings</h1>
-      <div className="mt-6">
-        <ErrorBanner error={error} />
-      </div>
-      {loading ? (
-        <LoadingState label="Loading bookings…" />
-      ) : bookings.length === 0 ? (
-        <EmptyState>
-          No bookings yet.{" "}
-          <Link className="font-medium underline" to="/">
-            Browse events
-          </Link>
-        </EmptyState>
-      ) : (
-        <div className="mt-6 space-y-4">
-          {bookings.map((booking) => {
-            const event = eventsById.get(booking.eventId);
-            const confirmed = booking.status === "confirmed";
-            return (
-              <article
-                className="rounded-2xl border border-neutral-200 bg-white p-5 shadow-sm"
-                key={booking.id}
-              >
-                <div className="flex items-start justify-between gap-3">
-                  <div>
-                    <h2 className="font-semibold">
-                      {event?.name ?? "Event"}
-                    </h2>
-                    <p className="text-sm text-neutral-500">
-                      {event
-                        ? `${formatDateTime(event.startsAt)} · ${event.venue}`
-                        : `Booked ${formatDateTime(booking.createdAt)}`}
-                    </p>
-                  </div>
-                  <span
-                    className={`rounded-full px-2 py-0.5 text-xs font-medium ${
-                      confirmed
-                        ? "bg-emerald-100 text-emerald-800"
-                        : "bg-neutral-100 text-neutral-600"
-                    }`}
-                  >
-                    {booking.status}
-                  </span>
-                </div>
-                <p className="mt-3 text-sm text-neutral-600">
-                  {booking.tickets} ticket{booking.tickets > 1 ? "s" : ""} ·{" "}
-                  {formatMoney(booking.unitPriceCents)} each ·{" "}
-                  <span className="font-semibold text-neutral-900">
-                    {formatMoney(booking.totalCents)}
-                  </span>
-                </p>
-                {confirmed ? (
-                  <div className="mt-4 flex gap-2">
-                    {confirmingId === booking.id ? (
-                      <>
-                        <button
-                          className="rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white disabled:opacity-40"
-                          disabled={busyId === booking.id}
-                          onClick={() => void cancel(booking.id)}
-                          type="button"
-                        >
-                          Yes, cancel booking
-                        </button>
-                        <button
-                          className={secondaryButtonClass}
-                          onClick={() => setConfirmingId(null)}
-                          type="button"
-                        >
-                          Keep it
-                        </button>
-                      </>
-                    ) : (
-                      <button
-                        className={secondaryButtonClass}
-                        onClick={() => setConfirmingId(booking.id)}
-                        type="button"
-                      >
-                        Cancel booking
-                      </button>
-                    )}
-                  </div>
-                ) : null}
-              </article>
-            );
-          })}
+    <div className={"ticketPage " + (fresh ? "fresh" : "")}>
+      <article className="ticket">
+        <img className="cover" src={artwork(show.name)} alt="" />
+        <div className="pad">
+          <div className={valid ? "confirmed" : "cancelled"} role="status">
+            {valid ? (
+              <>
+                <CheckCircle2 size={18} />
+                Booking confirmed
+              </>
+            ) : (
+              "Booking cancelled"
+            )}
+          </div>
+          <h2>{show.name}</h2>
+          <div className="facts">
+            <span>
+              <CalendarDays />
+              {formatDateTime(show.startsAt)}
+            </span>
+            <span>
+              <MapPin />
+              {show.venue}
+            </span>
+          </div>
         </div>
-      )}
-      <p className="mt-6 text-xs text-neutral-400">
-        Cancellations are confirmed by the server. If an event has already
-        started, its bookings can no longer be cancelled.
-      </p>
+        <div className="perforation" />
+        <div className="pad">
+          <div className="line">
+            <b>
+              {b.tickets} ticket{b.tickets === 1 ? "" : "s"} × {formatMoney(b.unitPriceCents)}
+            </b>
+            <b>{formatMoney(b.totalCents)}</b>
+          </div>
+          <p>Booking reference</p>
+          <code>{b.id}</code>
+        </div>
+      </article>
+      <div className="actions">
+        <ShareEvent name={show.name} id={b.eventId} />
+        {valid && (
+          <button className="outlineBtn" onClick={() => window.print()}>
+            <Printer size={17} />
+            Print ticket
+          </button>
+        )}
+      </div>
+      <ErrorBanner error={error} />
+      {valid &&
+        Date.parse(show.startsAt) > Date.now() &&
+        (confirm ? (
+          <div className="actions">
+            <button className="danger" disabled={busy} onClick={cancel}>
+              {busy ? "Cancelling…" : "Yes, cancel booking"}
+            </button>
+            <button className="outlineBtn" disabled={busy} onClick={() => setConfirm(false)}>
+              Keep tickets
+            </button>
+          </div>
+        ) : (
+          <button className="cancel" onClick={() => setConfirm(true)}>
+            Cancel booking
+          </button>
+        ))}
     </div>
   );
 }

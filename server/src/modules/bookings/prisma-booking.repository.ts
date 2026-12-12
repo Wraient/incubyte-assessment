@@ -45,6 +45,7 @@ export class PrismaBookingRepository implements BookingRepository {
       const history = await tx.eventPriceHistory.findFirst({
         where: { eventId: command.eventId, effectiveTo: null },
         orderBy: { effectiveFrom: "desc" },
+        select: { id: true, priceCents: true },
       });
       if (!history) {
         throw new AppError(
@@ -102,20 +103,24 @@ export class PrismaBookingRepository implements BookingRepository {
     now: Date,
   ): Promise<BookingRecord> {
     return this.prisma.$transaction(async (tx) => {
-      const booking = await tx.booking.findUnique({ where: { id } });
+      // One join read covers the booking checks and the event start check.
+      const booking = await tx.booking.findUnique({
+        where: { id },
+        include: { event: { select: { startsAt: true } } },
+      });
       if (!booking) {
         throw new AppError(404, "booking_not_found", "Booking not found");
       }
       if (booking.userId !== userId) {
         throw new AppError(403, "not_owner", "Booking belongs to another user");
       }
-      const event = await tx.event.findUnique({
-        where: { id: booking.eventId },
-      });
-      if (!event) {
+      if (booking.status !== "confirmed") {
+        throw new AppError(409, "already_cancelled", "Booking already cancelled");
+      }
+      if (!booking.event) {
         throw new AppError(404, "event_not_found", "Event not found");
       }
-      if (event.startsAt <= now) {
+      if (booking.event.startsAt <= now) {
         throw new AppError(409, "already_started", "Event has already started");
       }
       const updated = await tx.booking.updateMany({
@@ -123,13 +128,25 @@ export class PrismaBookingRepository implements BookingRepository {
         data: { status: "cancelled" },
       });
       if (updated.count === 0) {
+        // Lost a concurrent cancel race after the read above; classify the
+        // outcome with a fresh read instead of assuming already_cancelled.
+        const current = await tx.booking.findUnique({ where: { id } });
+        if (!current) {
+          throw new AppError(404, "booking_not_found", "Booking not found");
+        }
+        if (current.userId !== userId) {
+          throw new AppError(403, "not_owner", "Booking belongs to another user");
+        }
         throw new AppError(409, "already_cancelled", "Booking already cancelled");
       }
       await tx.event.update({
         where: { id: booking.eventId },
         data: { seatsAvailable: { increment: booking.tickets } },
       });
-      return tx.booking.findUniqueOrThrow({ where: { id } });
+      // Signed snapshot fields are immutable; only status changes, so the
+      // cancelled record can be built from the row already read.
+      const { event: _event, ...record } = booking;
+      return { ...record, status: "cancelled" as const };
     });
   }
 }

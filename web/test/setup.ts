@@ -1,4 +1,12 @@
 import "@testing-library/jest-dom/vitest";
+Object.assign(HTMLDialogElement.prototype, {
+  showModal() {
+    this.open = true;
+  },
+  close() {
+    this.open = false;
+  },
+});
 
 class MemoryStorage implements Storage {
   private readonly data = new Map<string, string>();

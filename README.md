@@ -1,4 +1,4 @@
-# Incubyte Tickets — Event Ticket Booking System
+# Stubly — Event Ticket Booking System
 
 A full-stack event ticket booking system built spec-first and test-first
 for the Incubyte Software Craftsperson assessment: JWT auth, searchable
@@ -15,11 +15,13 @@ Admin screens need the seeded admin account; see Setup.
 
 ![Booking dialog](docs/screenshots/booking-dialog.png)
 
-![My bookings](docs/screenshots/my-bookings.png)
+![Confirmed ticket](docs/screenshots/ticket.png)
+
+![My tickets](docs/screenshots/my-bookings.png)
 
 ## Stack
 
-- **Web:** Vite + React + Tailwind SPA, React Router, deployed on Vercel.
+- **Web:** Vite + React + Tailwind SPA, React Router and TanStack Query.
 - **API:** Express + TypeScript, exported as a Vercel serverless function
   (`api/index.ts`). No long-running server in production.
 - **Database:** Postgres (Neon, attached via the Vercel Marketplace)
@@ -121,10 +123,10 @@ Money is integer cents.
 
 ```bash
 npm test --workspace=server   # 67 tests; needs TEST_DATABASE_URL
-npm test --workspace=web      # 5 tests
+npm test --workspace=web      # 7 tests
 ```
 
-Coverage and what is tested: [docs/test-report.md](docs/test-report.md).
+Original assessment coverage report: [docs/test-report.md](docs/test-report.md).
 CI (`.github/workflows/ci.yml`) runs unit and integration tests against
 a Postgres service container, then builds server and web on every push.
 
@@ -133,6 +135,8 @@ a Postgres service container, then builds server and web on every push.
 Tools: Muse Ember 1.1 (main build/review session) and Claude Code
 (early planning runs), both through T3 Code. Incubyte's own Bee plugin
 (`/bee:sdd`) drove the spec-first workflow per slice.
+
+The later UI redesign used Codex for the booking flow and browser checks, image generation for event artwork, and Muse Ember 1.1 for database optimization.
 
 How I used them:
 

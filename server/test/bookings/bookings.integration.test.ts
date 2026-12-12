@@ -35,7 +35,6 @@ const bookingSigner = new HmacBookingSigner(
   1,
 );
 const bookingsService = new BookingsService({
-  events: new PrismaEventRepository(prisma),
   bookings: new PrismaBookingRepository(prisma, bookingSigner),
   signer: bookingSigner,
   clock: new SystemClock(),

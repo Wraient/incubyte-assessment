@@ -24,6 +24,7 @@ export interface EventItem {
 }
 
 export interface BookingItem {
+  event?: Pick<EventItem, "name" | "venue" | "startsAt">;
   id: string;
   eventId: string;
   tickets: number;

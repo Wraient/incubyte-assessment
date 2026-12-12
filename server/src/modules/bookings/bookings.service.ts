@@ -31,24 +31,16 @@ export class BookingsService {
     if (!Number.isInteger(tickets) || tickets < 1) {
       throw new AppError(400, "invalid_tickets", "Tickets must be a positive whole number");
     }
-    const event = await this.deps.events.findById(eventId);
-    if (!event) {
-      throw new AppError(404, "event_not_found", "Event not found");
-    }
-    const now = this.deps.clock.now();
-    if (event.startsAt <= now) {
-      throw new AppError(409, "already_started", "Event has already started");
-    }
-    if (event.seatsAvailable < tickets) {
-      throw new AppError(409, "sold_out", "Not enough seats left");
-    }
+    // Existence, start-time, and seat checks live in the atomic decrement
+    // inside createBookingAtomic; a service pre-read would only duplicate
+    // them (and could go stale before the transaction runs).
     let booking: BookingRecord;
     try {
       booking = await this.deps.bookings.createBookingAtomic({
         userId,
         eventId,
         tickets,
-        now,
+        now: this.deps.clock.now(),
       });
     } catch (err) {
       if ((err as { code?: unknown } | null)?.code === "P2003") {
@@ -60,23 +52,9 @@ export class BookingsService {
   }
 
   async cancel(userId: string, bookingId: string): Promise<BookingDTO> {
-    const booking = await this.deps.bookings.findById(bookingId);
-    if (!booking) {
-      throw new AppError(404, "booking_not_found", "Booking not found");
-    }
-    if (booking.userId !== userId) {
-      throw new AppError(403, "not_owner", "Booking belongs to another user");
-    }
-    if (booking.status !== "confirmed") {
-      throw new AppError(409, "already_cancelled", "Booking already cancelled");
-    }
-    const event = await this.deps.events.findById(booking.eventId);
-    if (!event) {
-      throw new AppError(404, "event_not_found", "Event not found");
-    }
-    if (event.startsAt <= this.deps.clock.now()) {
-      throw new AppError(409, "already_started", "Event has already started");
-    }
+    // cancelAtomic re-checks existence, ownership, status, and start time
+    // inside the transaction; reading the booking/event here first would
+    // only repeat those reads outside the transaction.
     const cancelled = await this.deps.bookings.cancelAtomic(
       bookingId,
       userId,

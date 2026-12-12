@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { ErrorBanner, inputClass, primaryButtonClass } from "../../components/ui";
 import { errorMessage } from "../../lib/api-client";
 import { useAuth } from "../../lib/auth-store";
@@ -7,6 +7,7 @@ import { useAuth } from "../../lib/auth-store";
 export function AuthPage({ mode }: { mode: "login" | "register" }) {
   const auth = useAuth();
   const navigate = useNavigate();
+  const { state } = useLocation();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -22,7 +23,7 @@ export function AuthPage({ mode }: { mode: "login" | "register" }) {
       } else {
         await auth.register(email, password);
       }
-      navigate("/");
+      navigate(state?.returnTo ?? "/", { replace: true, state: { count: state?.count } });
     } catch (err) {
       setError(errorMessage(err));
     } finally {
@@ -31,11 +32,9 @@ export function AuthPage({ mode }: { mode: "login" | "register" }) {
   };
 
   return (
-    <div className="mx-auto max-w-md px-4 py-12">
+    <div className="mx-auto max-w-md auth px-4 py-12">
       <div className="rounded-2xl border border-neutral-200 bg-white p-6 shadow-sm">
-        <h1 className="text-2xl font-bold">
-          {mode === "login" ? "Log in" : "Create account"}
-        </h1>
+        <h1 className="text-2xl font-bold">{mode === "login" ? "Log in" : "Create account"}</h1>
         <form className="mt-5 space-y-4" onSubmit={submit}>
           <ErrorBanner error={error} />
           <label className="block text-sm font-medium">
@@ -62,17 +61,33 @@ export function AuthPage({ mode }: { mode: "login" | "register" }) {
             />
           </label>
           <button className={`${primaryButtonClass} w-full`} disabled={busy} type="submit">
-            {mode === "login" ? "Log in" : "Register"}
+            {busy ? "Please wait…" : mode === "login" ? "Log in" : "Register"}
           </button>
         </form>
         <p className="mt-4 text-center text-sm text-neutral-500">
           {mode === "login" ? (
             <>
-              New here? <Link className="font-medium text-neutral-900 underline" to="/register">Create an account</Link>
+              New here?{" "}
+              <Link
+                state={state}
+                replace
+                className="font-medium text-neutral-900 underline"
+                to="/register"
+              >
+                Create an account
+              </Link>
             </>
           ) : (
             <>
-              Already registered? <Link className="font-medium text-neutral-900 underline" to="/login">Log in</Link>
+              Already registered?{" "}
+              <Link
+                state={state}
+                replace
+                className="font-medium text-neutral-900 underline"
+                to="/login"
+              >
+                Log in
+              </Link>
             </>
           )}
         </p>

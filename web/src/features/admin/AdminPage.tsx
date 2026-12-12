@@ -1,4 +1,6 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { cache, catalogue } from "../../lib/queries";
+import { useEffect, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import {
   ErrorBanner,
@@ -7,11 +9,7 @@ import {
   primaryButtonClass,
   secondaryButtonClass,
 } from "../../components/ui";
-import {
-  api,
-  errorMessage,
-  type EventItem,
-} from "../../lib/api-client";
+import { api, errorMessage, type EventItem } from "../../lib/api-client";
 import { formatMoney } from "../../lib/format";
 import { useAuth } from "../../lib/auth-store";
 
@@ -43,7 +41,11 @@ function toForm(event: EventItem): EventForm {
     name: event.name,
     venue: event.venue,
     category: event.category,
-    startsAt: event.startsAt.slice(0, 16),
+    startsAt: new Date(
+      Date.parse(event.startsAt) - new Date(event.startsAt).getTimezoneOffset() * 60000,
+    )
+      .toISOString()
+      .slice(0, 16),
     priceDollars: String(event.priceCents / 100),
     capacity: String(event.capacity),
     seatsAvailable: String(event.seatsAvailable),
@@ -52,8 +54,12 @@ function toForm(event: EventItem): EventForm {
 
 export function AdminPage() {
   const auth = useAuth();
-  const [events, setEvents] = useState<EventItem[]>([]);
-  const [loading, setLoading] = useState(true);
+  const {
+    data: events = [],
+    isPending: loading,
+    error: loadError,
+  } = useQuery({ ...catalogue, enabled: auth.user?.role === "admin" });
+  const [notice, setNotice] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [form, setForm] = useState<EventForm>(emptyForm);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -61,23 +67,21 @@ export function AdminPage() {
   const [addSeatsById, setAddSeatsById] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      setEvents(await api.listEvents());
-    } catch (err) {
-      setError(errorMessage(err));
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
   useEffect(() => {
-    if (auth.user?.role === "admin") void load();
-    else setLoading(false);
-  }, [auth.user, load]);
-
+    if (!notice) return;
+    const timer = setTimeout(() => setNotice(""), 2200);
+    return () => clearTimeout(timer);
+  }, [notice]);
+  const apply = (id: string, message: string, event?: EventItem) => {
+    void cache.cancelQueries({ queryKey: catalogue.queryKey });
+    cache.setQueryData(catalogue.queryKey, (old = []) =>
+      [...old.filter((e) => e.id !== id), ...(event ? [event] : [])].sort((a, b) =>
+        a.startsAt.localeCompare(b.startsAt),
+      ),
+    );
+    void cache.invalidateQueries({ queryKey: ["tickets"] });
+    setNotice(message);
+  };
   const submit = async (submitEvent: FormEvent) => {
     submitEvent.preventDefault();
     setBusy(true);
@@ -91,18 +95,14 @@ export function AdminPage() {
         startsAt: new Date(form.startsAt).toISOString(),
         priceCents: Math.round(Number(form.priceDollars) * 100),
         capacity: Number(form.capacity),
-        ...(form.seatsAvailable.trim()
-          ? { seatsAvailable: Number(form.seatsAvailable) }
-          : {}),
+        ...(form.seatsAvailable.trim() ? { seatsAvailable: Number(form.seatsAvailable) } : {}),
       };
-      if (editingId) {
-        await api.updateEvent(editingId, payload);
-      } else {
-        await api.createEvent(payload);
-      }
+      const updated = editingId
+        ? await api.updateEvent(editingId, payload)
+        : await api.createEvent(payload);
+      apply(updated.id, editingId ? "Event updated" : "Event created", updated);
       setForm(emptyForm);
       setEditingId(null);
-      await load();
     } catch (err) {
       setError(errorMessage(err));
     } finally {
@@ -116,7 +116,7 @@ export function AdminPage() {
     try {
       await api.deleteEvent(id);
       setConfirmDeleteId(null);
-      await load();
+      apply(id, "Event deleted");
     } catch (err) {
       setError(errorMessage(err));
     } finally {
@@ -132,10 +132,14 @@ export function AdminPage() {
     }
     setError(null);
     try {
-      await api.addSeats(id, seats);
-      await load();
+      setBusy(true);
+      const updated = await api.addSeats(id, seats);
+      apply(id, "Seats added", updated);
+      setAddSeatsById({ ...addSeatsById, [id]: "" });
     } catch (err) {
       setError(errorMessage(err));
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -179,7 +183,15 @@ export function AdminPage() {
     <div className="mx-auto max-w-5xl px-4 py-8">
       <h1 className="text-3xl font-bold tracking-tight">Admin events</h1>
       <div className="mt-6">
-        <ErrorBanner error={error} />
+        <ErrorBanner error={error ?? (loadError ? errorMessage(loadError) : null)} />
+        {(busy || notice) && (
+          <div
+            role="status"
+            className="fixed bottom-6 left-1/2 -translate-x-1/2 rounded-lg bg-black px-5 py-3 text-white"
+          >
+            {busy ? "Saving…" : notice}
+          </div>
+        )}
       </div>
 
       <form
@@ -232,23 +244,22 @@ export function AdminPage() {
               <div className="min-w-0 flex-1">
                 <p className="font-semibold">{event.name}</p>
                 <p className="text-sm text-neutral-500">
-                  {event.code} · {formatMoney(event.priceCents)} ·{" "}
-                  {event.seatsAvailable}/{event.capacity} seats
+                  {event.code} · {formatMoney(event.priceCents)} · {event.seatsAvailable}/
+                  {event.capacity} seats
                 </p>
               </div>
               <input
                 aria-label={`Seats to add for ${event.code}`}
                 className={`${inputClass} w-24`}
                 min="1"
-                onChange={(e) =>
-                  setAddSeatsById({ ...addSeatsById, [event.id]: e.target.value })
-                }
+                onChange={(e) => setAddSeatsById({ ...addSeatsById, [event.id]: e.target.value })}
                 placeholder="Add"
                 type="number"
                 value={addSeatsById[event.id] ?? ""}
               />
               <button
                 className={secondaryButtonClass}
+                disabled={busy}
                 onClick={() => void addSeats(event.id)}
                 type="button"
               >
@@ -259,6 +270,7 @@ export function AdminPage() {
                 onClick={() => {
                   setEditingId(event.id);
                   setForm(toForm(event));
+                  window.scrollTo({ top: 0, behavior: "smooth" });
                 }}
                 type="button"
               >

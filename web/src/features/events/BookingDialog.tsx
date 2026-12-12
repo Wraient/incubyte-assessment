@@ -1,87 +1,126 @@
-import { useState } from "react";
-import { ErrorBanner, primaryButtonClass, secondaryButtonClass } from "../../components/ui";
-import { api, errorMessage, type EventItem } from "../../lib/api-client";
-import { formatDateTime, formatMoney } from "../../lib/format";
+import { useEffect, useRef, useState } from "react";
+import { Minus, Plus, X } from "lucide-react";
+import { ErrorBanner } from "../../components/ui";
+import {
+  ApiError,
+  api,
+  errorMessage,
+  type EventItem,
+  type BookingItem,
+} from "../../lib/api-client";
+import { artwork, when, formatMoney } from "../../lib/format";
+import { cache, catalogue } from "../../lib/queries";
+import { ShareEvent } from "../../components/ShareEvent";
 
 interface BookingDialogProps {
   event: EventItem;
+  initialCount?: number;
   onClose(): void;
-  onBooked(): void;
+  onBooked(ticket: BookingItem): void;
+  onLogin?(count: number): void;
 }
-
-export function BookingDialog({ event, onClose, onBooked }: BookingDialogProps) {
-  const [tickets, setTickets] = useState(1);
-  const [error, setError] = useState<string | null>(null);
+export function BookingDialog({
+  event,
+  initialCount = 1,
+  onClose,
+  onBooked,
+  onLogin,
+}: BookingDialogProps) {
+  const [count, setCount] = useState(Math.min(initialCount, event.seatsAvailable));
   const [busy, setBusy] = useState(false);
-
+  const [error, setError] = useState<string | null>(null);
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const dialog = ref.current!;
+    dialog.showModal?.();
+    return () => dialog.close?.();
+  }, []);
   const confirm = async () => {
+    if (onLogin) return onLogin(count);
     setBusy(true);
     setError(null);
     try {
-      await api.book(event.id, tickets);
-      onBooked();
+      const ticket = await api.book(event.id, count);
+      if (ref.current) onBooked(ticket);
     } catch (err) {
+      if (err instanceof ApiError && err.status === 409) {
+        void cache.invalidateQueries({ queryKey: catalogue.queryKey });
+      }
       setError(errorMessage(err));
-    } finally {
       setBusy(false);
     }
   };
-
+  const valid =
+    count > 0 && count <= event.seatsAvailable && Date.parse(event.startsAt) > Date.now();
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-4 sm:items-center">
-      <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl">
-        <h2 className="text-xl font-bold">{event.name}</h2>
-        <p className="mt-1 text-sm text-neutral-500">
-          {formatDateTime(event.startsAt)} · {event.venue}
-        </p>
-
-        <div className="mt-5">
+    <dialog
+      ref={ref}
+      aria-labelledby="title"
+      onCancel={(e) => {
+        e.preventDefault();
+        if (!busy) onClose();
+      }}
+      onClick={(e) => {
+        if (e.target === ref.current && !busy) onClose();
+      }}
+    >
+      <div className="checkout">
+        <img className="cover" src={artwork(event.name, event.category)} alt="" />
+        <button className="like" aria-label="Close" disabled={busy} onClick={onClose}>
+          <X size={20} />
+        </button>
+        <div className="pad">
+          <h2 id="title">{event.name}</h2>
+          <p>{when(event.startsAt)}</p>
+          <p>{event.venue}</p>
+          <div className="line">
+            <div>
+              <b>Tickets</b>
+              <p>{event.seatsAvailable} seats left</p>
+            </div>
+            <div className="counter">
+              <button
+                aria-label="Decrease tickets"
+                disabled={busy || count <= 1}
+                onClick={() => setCount(count - 1)}
+              >
+                <Minus />
+              </button>
+              <b key={count}>{count}</b>
+              <button
+                aria-label="Increase tickets"
+                disabled={busy || count >= event.seatsAvailable}
+                onClick={() => setCount(count + 1)}
+              >
+                <Plus />
+              </button>
+            </div>
+          </div>
+          <div className="line" aria-live="polite">
+            Total <b>{formatMoney(event.priceCents * count)}</b>
+          </div>
           <ErrorBanner error={error} />
-        </div>
-
-        <div className="mt-4 flex items-center justify-between">
-          <span className="text-sm font-medium">Tickets</span>
-          <div className="flex items-center gap-3">
-            <button
-              aria-label="Decrease tickets"
-              className={secondaryButtonClass}
-              disabled={tickets <= 1}
-              onClick={() => setTickets((value) => Math.max(1, value - 1))}
-              type="button"
-            >
-              −
+          <div className="actions">
+            <button className="solid" disabled={!valid || busy} onClick={confirm}>
+              {busy ? (
+                <>
+                  <i />
+                  Booking…
+                </>
+              ) : !event.seatsAvailable ? (
+                "Sold out"
+              ) : !valid ? (
+                "Unavailable"
+              ) : onLogin ? (
+                "Log in to book"
+              ) : (
+                "Confirm booking"
+              )}
             </button>
-            <span className="w-8 text-center font-semibold">{tickets}</span>
-            <button
-              aria-label="Increase tickets"
-              className={secondaryButtonClass}
-              disabled={tickets >= event.seatsAvailable}
-              onClick={() =>
-                setTickets((value) => Math.min(event.seatsAvailable, value + 1))
-              }
-              type="button"
-            >
-              +
-            </button>
+            <ShareEvent name={event.name} id={event.id} />
           </div>
         </div>
-
-        <p className="mt-4 text-sm text-neutral-500">
-          Total:{" "}
-          <span className="text-base font-semibold text-neutral-900">
-            {formatMoney(event.priceCents * tickets)}
-          </span>
-        </p>
-
-        <div className="mt-6 flex gap-3">
-          <button className={`${primaryButtonClass} flex-1`} disabled={busy} onClick={confirm} type="button">
-            Confirm booking
-          </button>
-          <button className={secondaryButtonClass} onClick={onClose} type="button">
-            Cancel
-          </button>
-        </div>
       </div>
-    </div>
+    </dialog>
   );
 }

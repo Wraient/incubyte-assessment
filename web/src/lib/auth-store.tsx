@@ -1,7 +1,8 @@
+import {cache} from "./queries";
 import {
   createContext,
   useContext,
-  useEffect,
+  useLayoutEffect,
   useState,
   type ReactNode,
 } from "react";
@@ -35,7 +36,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
   const [user, setUser] = useState<AuthUser | null>(readStoredUser);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     setTokenProvider(() => token);
   }, [token]);
 
@@ -58,6 +59,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       persist(result.token, result.user);
     },
     logout() {
+      cache.removeQueries({queryKey:["tickets"]});
       window.localStorage.removeItem(TOKEN_KEY);
       window.localStorage.removeItem(USER_KEY);
       setToken(null);

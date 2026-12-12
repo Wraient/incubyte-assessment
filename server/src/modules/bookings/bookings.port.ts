@@ -1,5 +1,3 @@
-import type { EventRepository } from "../events/events.port";
-
 export type BookingStatus = "confirmed" | "cancelled";
 
 export interface BookingRecord {
@@ -59,7 +57,6 @@ export interface BookingRepository {
 }
 
 export interface BookingsServiceDeps {
-  events: EventRepository;
   bookings: BookingRepository;
   signer: BookingSigner;
   clock: { now(): Date };

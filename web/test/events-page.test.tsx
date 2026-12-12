@@ -1,4 +1,6 @@
-import { render, screen } from "@testing-library/react";
+import { cache } from "../src/lib/queries";
+import { QueryClientProvider } from "@tanstack/react-query";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AuthProvider } from "../src/lib/auth-store";
@@ -27,26 +29,31 @@ function eventFixture(overrides: Record<string, unknown> = {}) {
 function stubFetchWithEvents(events: unknown[]) {
   vi.stubGlobal(
     "fetch",
-    vi.fn(async (url: string) =>
-      new Response(JSON.stringify(events), {
-        status: 200,
-        headers: { "content-type": "application/json" },
-      }),
+    vi.fn(
+      async (url: string) =>
+        new Response(JSON.stringify(events), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        }),
     ),
   );
 }
 
 function renderPage() {
   return render(
-    <MemoryRouter>
-      <AuthProvider>
-        <EventsPage />
-      </AuthProvider>
-    </MemoryRouter>,
+    <QueryClientProvider client={cache}>
+      <MemoryRouter>
+        <AuthProvider>
+          <EventsPage />
+        </AuthProvider>
+      </MemoryRouter>
+    </QueryClientProvider>,
   );
 }
 
 beforeEach(() => {
+  cache.clear();
+  sessionStorage.clear();
   window.localStorage.clear();
   window.localStorage.setItem("incubyte-token", "test-token");
   window.localStorage.setItem(
@@ -76,12 +83,24 @@ describe("EventsPage Book button rules", () => {
   });
 
   it("disables Book with a started reason for past events", async () => {
-    stubFetchWithEvents([
-      eventFixture({ startsAt: new Date(Date.now() - DAY).toISOString() }),
-    ]);
+    stubFetchWithEvents([eventFixture({ startsAt: new Date(Date.now() - DAY).toISOString() })]);
     renderPage();
     const button = await screen.findByRole("button", { name: /^book$/i });
     expect(button).toBeDisabled();
     expect(await screen.findByText(/started/i)).toBeInTheDocument();
   });
+});
+
+it("filters the loaded catalogue without a network round trip", async () => {
+  stubFetchWithEvents([
+    eventFixture(),
+    eventFixture({ id: "other", name: "Film Festival", venue: "Cinema", category: "film" }),
+  ]);
+  renderPage();
+  await screen.findByText("Jazz Night");
+  fireEvent.click(screen.getByRole("button", { name: "Filters" }));
+  fireEvent.change(screen.getByLabelText("Venue"), { target: { value: "cinema" } });
+  expect(screen.queryByText("Jazz Night")).not.toBeInTheDocument();
+  expect(screen.getByText("Film Festival")).toBeVisible();
+  expect(fetch).toHaveBeenCalledTimes(1);
 });
