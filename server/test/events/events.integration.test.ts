@@ -122,6 +122,52 @@ describe("events admin CRUD over HTTP", () => {
     });
   });
 
+  it("stores description, agenda, and terms on create and update", async () => {
+    const agenda = [
+      { time: "18:30", label: "Doors open" },
+      { time: "19:00", label: "Opening set" },
+    ];
+    const created = await request(app)
+      .post("/api/events")
+      .set("Authorization", `Bearer ${adminToken}`)
+      .send(
+        eventPayload({
+          code: "EVT-DETAILS",
+          description: "An evening of jazz.",
+          agenda,
+          terms: "Arrive early.",
+        }),
+      );
+    expect(created.status).toBe(201);
+    expect(created.body.description).toBe("An evening of jazz.");
+    expect(created.body.agenda).toEqual(agenda);
+    expect(created.body.terms).toBe("Arrive early.");
+
+    const listed = await request(app).get("/api/events");
+    expect(
+      (listed.body as Array<{ code: string; agenda: unknown }>).find(
+        (e) => e.code === "EVT-DETAILS",
+      )?.agenda,
+    ).toEqual(agenda);
+
+    const updated = await request(app)
+      .put(`/api/events/${created.body.id}`)
+      .set("Authorization", `Bearer ${adminToken}`)
+      .send({ description: "Updated blurb.", agenda: [{ time: "20:00", label: "Late set" }] });
+    expect(updated.status).toBe(200);
+    expect(updated.body.description).toBe("Updated blurb.");
+    expect(updated.body.agenda).toEqual([{ time: "20:00", label: "Late set" }]);
+    expect(updated.body.terms).toBe("Arrive early.");
+  });
+
+  it("rejects a malformed agenda item with 400", async () => {
+    const res = await request(app)
+      .post("/api/events")
+      .set("Authorization", `Bearer ${adminToken}`)
+      .send(eventPayload({ code: "EVT-BADAGENDA", agenda: [{ time: 1900 }] }));
+    expect(res.status).toBe(400);
+  });
+
   it("rejects duplicate code with 409 code_taken", async () => {
     const res = await request(app)
       .post("/api/events")
