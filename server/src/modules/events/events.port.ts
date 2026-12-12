@@ -3,6 +3,11 @@ export interface Actor {
   role: "user" | "admin";
 }
 
+export interface AgendaItem {
+  time: string;
+  label: string;
+}
+
 export interface EventRecord {
   id: string;
   code: string;
@@ -13,6 +18,9 @@ export interface EventRecord {
   priceCents: number;
   capacity: number;
   seatsAvailable: number;
+  description?: string | null;
+  agenda?: AgendaItem[] | null;
+  terms?: string | null;
   createdById: string;
   createdAt: Date;
 }
@@ -36,6 +44,9 @@ export interface NewEvent {
   priceCents: number;
   capacity: number;
   seatsAvailable: number;
+  description?: string;
+  agenda?: AgendaItem[];
+  terms?: string;
   createdById: string;
 }
 
@@ -48,6 +59,9 @@ export interface EventPatch {
   priceCents?: number;
   capacity?: number;
   seatsAvailable?: number;
+  description?: string;
+  agenda?: AgendaItem[];
+  terms?: string;
 }
 
 export interface SearchFilters {

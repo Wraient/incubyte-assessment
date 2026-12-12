@@ -9,6 +9,11 @@ export interface AuthResult {
   token: string;
 }
 
+export interface AgendaItem {
+  time: string;
+  label: string;
+}
+
 export interface EventItem {
   id: string;
   code: string;
@@ -19,6 +24,9 @@ export interface EventItem {
   priceCents: number;
   capacity: number;
   seatsAvailable: number;
+  description?: string | null;
+  agenda?: AgendaItem[] | null;
+  terms?: string | null;
   createdById: string;
   createdAt: string;
 }
@@ -43,6 +51,9 @@ export interface CreateEventInput {
   priceCents: number;
   capacity: number;
   seatsAvailable?: number;
+  description?: string;
+  agenda?: AgendaItem[];
+  terms?: string;
 }
 
 export type EventPatch = Partial<CreateEventInput>;

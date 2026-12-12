@@ -22,6 +22,9 @@ interface EventForm {
   priceDollars: string;
   capacity: string;
   seatsAvailable: string;
+  description: string;
+  agendaText: string;
+  terms: string;
 }
 
 const emptyForm: EventForm = {
@@ -33,7 +36,24 @@ const emptyForm: EventForm = {
   priceDollars: "",
   capacity: "",
   seatsAvailable: "",
+  description: "",
+  agendaText: "",
+  terms: "",
 };
+
+function parseAgenda(text: string) {
+  return text
+    .split("\n")
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .map((line) => {
+      const gap = line.indexOf(" ");
+      return gap > 0
+        ? { time: line.slice(0, gap), label: line.slice(gap + 1) }
+        : { time: "", label: line };
+    })
+    .filter((item) => item.time && item.label);
+}
 
 function toForm(event: EventItem): EventForm {
   return {
@@ -49,6 +69,9 @@ function toForm(event: EventItem): EventForm {
     priceDollars: String(event.priceCents / 100),
     capacity: String(event.capacity),
     seatsAvailable: String(event.seatsAvailable),
+    description: event.description ?? "",
+    agendaText: (event.agenda ?? []).map((a) => `${a.time} ${a.label}`).join("\n"),
+    terms: event.terms ?? "",
   };
 }
 
@@ -96,6 +119,9 @@ export function AdminPage() {
         priceCents: Math.round(Number(form.priceDollars) * 100),
         capacity: Number(form.capacity),
         ...(form.seatsAvailable.trim() ? { seatsAvailable: Number(form.seatsAvailable) } : {}),
+        description: form.description.trim(),
+        agenda: parseAgenda(form.agendaText),
+        terms: form.terms.trim(),
       };
       const updated = editingId
         ? await api.updateEvent(editingId, payload)
@@ -213,6 +239,34 @@ export function AdminPage() {
           min: "0",
           step: "1",
         })}
+        <label className="block text-xs font-medium text-neutral-500 sm:col-span-2 lg:col-span-4">
+          About this event
+          <textarea
+            className={inputClass}
+            rows={4}
+            value={form.description}
+            onChange={(e) => setForm({ ...form, description: e.target.value })}
+          />
+        </label>
+        <label className="block text-xs font-medium text-neutral-500 sm:col-span-2 lg:col-span-4">
+          Agenda (one item per line: time, then what happens)
+          <textarea
+            className={inputClass}
+            rows={4}
+            placeholder={"18:30 Doors open\n19:00 Opening set"}
+            value={form.agendaText}
+            onChange={(e) => setForm({ ...form, agendaText: e.target.value })}
+          />
+        </label>
+        <label className="block text-xs font-medium text-neutral-500 sm:col-span-2 lg:col-span-4">
+          Good to know (entry rules, what to bring, refunds)
+          <textarea
+            className={inputClass}
+            rows={3}
+            value={form.terms}
+            onChange={(e) => setForm({ ...form, terms: e.target.value })}
+          />
+        </label>
         <div className="flex items-end gap-2 sm:col-span-2 lg:col-span-4">
           <button className={primaryButtonClass} disabled={busy} type="submit">
             {editingId ? "Save changes" : "Create event"}

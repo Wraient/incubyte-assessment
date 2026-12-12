@@ -122,7 +122,7 @@ Money is integer cents.
 ## Tests
 
 ```bash
-npm test --workspace=server   # 67 tests; needs TEST_DATABASE_URL
+npm test --workspace=server   # 69 tests; needs TEST_DATABASE_URL
 npm test --workspace=web      # 7 tests
 ```
 

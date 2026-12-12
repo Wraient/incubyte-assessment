@@ -1,16 +1,16 @@
 # Test report
 
-Generated 2026-12-12. Server suite: 67 tests in 8 files, all passing.
-Web suite: 5 tests in 2 files, all passing. CI runs both suites plus
+Generated 2026-12-12 (updated after the event-details and Stubly redesign slices). Server suite: 69 tests in 8 files, all passing.
+Web suite: 7 tests in 2 files, all passing. CI runs both suites plus
 production builds on every push (`.github/workflows/ci.yml`).
 
 ## Server coverage (Vitest v8, `server/src` plus seed)
 
 | Metric | All files | Excluding entrypoints* |
 |---|---|---|
-| Lines | 78.88% (1031/1307) | 88.89% (1000/1125) |
-| Branches | 86.61% (233/269) | — |
-| Functions | 91.76% (78/85) | — |
+| Lines | 78.13% (1047/1340) | 89.83% (1016/1131) |
+| Branches | 88.51% (239/270) | — |
+| Functions | 90.69% (78/86) | — |
 
 \* Entrypoints excluded from the second column: `src/index.ts` (process
 bootstrap), `src/config.ts` (environment parsing at startup), and

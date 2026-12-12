@@ -42,6 +42,9 @@ model Event {
   priceCents     Int
   capacity       Int
   seatsAvailable Int
+  description    String? @db.Text
+  agenda         Json?
+  terms          String? @db.Text
   createdById    String   @db.Uuid
   createdBy      User     @relation("EventCreator", fields: [createdById], references: [id], onDelete: Restrict)
   createdAt      DateTime @default(now())

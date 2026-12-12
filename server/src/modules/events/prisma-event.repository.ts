@@ -36,6 +36,12 @@ function mapUniqueError(err: unknown): never {
   throw err;
 }
 
+type EventRow = Awaited<ReturnType<PrismaClient["event"]["findUnique"]>>;
+
+function toRecord(row: NonNullable<EventRow>): EventRecord {
+  return row as unknown as EventRecord;
+}
+
 export class PrismaEventRepository implements EventRepository {
   private readonly prisma: PrismaClient;
 
@@ -44,22 +50,25 @@ export class PrismaEventRepository implements EventRepository {
   }
 
   async findById(id: string): Promise<EventRecord | null> {
-    return this.prisma.event.findUnique({ where: { id } });
+    const row = await this.prisma.event.findUnique({ where: { id } });
+    return row ? toRecord(row) : null;
   }
 
   async findByCode(code: string): Promise<EventRecord | null> {
-    return this.prisma.event.findUnique({ where: { code } });
+    const row = await this.prisma.event.findUnique({ where: { code } });
+    return row ? toRecord(row) : null;
   }
 
   async listUpcoming(now: Date): Promise<EventRecord[]> {
-    return this.prisma.event.findMany({
+    const rows = await this.prisma.event.findMany({
       where: { startsAt: { gt: now } },
       orderBy: { startsAt: "asc" },
     });
+    return rows.map(toRecord);
   }
 
   async search(filters: SearchFilters, now: Date): Promise<EventRecord[]> {
-    return this.prisma.event.findMany({
+    const rows = await this.prisma.event.findMany({
       where: {
         startsAt: {
           gt: now,
@@ -96,6 +105,7 @@ export class PrismaEventRepository implements EventRepository {
       },
       orderBy: { startsAt: "asc" },
     });
+    return rows.map(toRecord);
   }
 
   async createWithPrice(
@@ -114,6 +124,9 @@ export class PrismaEventRepository implements EventRepository {
             priceCents: input.priceCents,
             capacity: input.capacity,
             seatsAvailable: input.seatsAvailable,
+            description: input.description,
+            agenda: input.agenda ?? undefined,
+            terms: input.terms,
             createdById: input.createdById,
           },
         });
@@ -126,7 +139,7 @@ export class PrismaEventRepository implements EventRepository {
             changedById: input.createdById,
           },
         });
-        return event;
+        return toRecord(event);
       });
     } catch (err) {
       return mapUniqueError(err);
@@ -212,7 +225,7 @@ export class PrismaEventRepository implements EventRepository {
             },
           });
         }
-        return tx.event.findUniqueOrThrow({ where: { id } });
+        return toRecord(await tx.event.findUniqueOrThrow({ where: { id } }));
       });
     } catch (err) {
       return mapUniqueError(err);
@@ -240,13 +253,14 @@ export class PrismaEventRepository implements EventRepository {
 
   async addSeats(id: string, seats: number): Promise<EventRecord | null> {
     try {
-      return await this.prisma.event.update({
+      const row = await this.prisma.event.update({
         where: { id },
         data: {
           capacity: { increment: seats },
           seatsAvailable: { increment: seats },
         },
       });
+      return toRecord(row);
     } catch (err) {
       if (
         err instanceof Prisma.PrismaClientKnownRequestError &&

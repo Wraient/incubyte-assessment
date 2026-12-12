@@ -9,10 +9,17 @@ import {
 } from "react-router-dom";
 import { Heart, LogOut, Search, Ticket, X } from "lucide-react";
 import { useEffect, useState } from "react";
-import { AuthPage } from "./features/auth/AuthPage";
-import { AdminPage } from "./features/admin/AdminPage";
-import { MyBookingsPage } from "./features/bookings/MyBookingsPage";
+import { lazy, Suspense } from "react";
 import { EventsPage } from "./features/events/EventsPage";
+const AuthPage = lazy(() =>
+  import("./features/auth/AuthPage").then((m) => ({ default: m.AuthPage })),
+);
+const AdminPage = lazy(() =>
+  import("./features/admin/AdminPage").then((m) => ({ default: m.AdminPage })),
+);
+const MyBookingsPage = lazy(() =>
+  import("./features/bookings/MyBookingsPage").then((m) => ({ default: m.MyBookingsPage })),
+);
 import { useAuth } from "./lib/auth-store";
 import { cache, mine } from "./lib/queries";
 
@@ -104,6 +111,7 @@ export default function App() {
     <BrowserRouter>
       <Header />
       <main>
+        <Suspense fallback={<div className="wrap" aria-busy="true" />}>
         <Routes>
           {["/", "/saved", "/events/:eventId"].map((path) => (
             <Route key={path} path={path} element={<EventsPage />} />
@@ -115,6 +123,7 @@ export default function App() {
           <Route element={<AdminPage />} path="/admin" />
           <Route element={<Navigate replace to="/" />} path="*" />
         </Routes>
+        </Suspense>
       </main>
     </BrowserRouter>
   );

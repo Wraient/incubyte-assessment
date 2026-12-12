@@ -10,6 +10,15 @@ import type { EventsService } from "./events.service";
 
 const dateTime = z.string().datetime({ offset: true }).transform((v) => new Date(v));
 
+const agendaSchema = z
+  .array(
+    z.object({
+      time: z.string().trim().min(1).max(32),
+      label: z.string().trim().min(1).max(200),
+    }),
+  )
+  .max(24);
+
 const createSchema = z.object({
   code: z.string().trim().min(1).max(32),
   name: z.string().trim().min(1).max(120),
@@ -19,6 +28,9 @@ const createSchema = z.object({
   priceCents: z.number().int().min(0),
   capacity: z.number().int().positive().max(1_000_000),
   seatsAvailable: z.number().int().min(0).max(1_000_000).optional(),
+  description: z.string().trim().max(4000).optional(),
+  agenda: agendaSchema.optional(),
+  terms: z.string().trim().max(4000).optional(),
 });
 
 const patchSchema = createSchema
@@ -77,6 +89,7 @@ export function createEventsRouter(
   router.get(
     "/",
     wrap(async (_req, res) => {
+      res.set("Cache-Control", "public, s-maxage=15, stale-while-revalidate=45");
       res.json(await service.listUpcoming());
     }),
   );

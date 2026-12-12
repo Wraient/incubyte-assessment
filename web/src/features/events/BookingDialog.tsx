@@ -10,6 +10,7 @@ import {
 } from "../../lib/api-client";
 import { artwork, when, formatMoney } from "../../lib/format";
 import { cache, catalogue } from "../../lib/queries";
+import { EventDetails } from "../../components/EventDetails";
 import { ShareEvent } from "../../components/ShareEvent";
 
 interface BookingDialogProps {
@@ -119,6 +120,7 @@ export function BookingDialog({
             </button>
             <ShareEvent name={event.name} id={event.id} />
           </div>
+          <EventDetails event={event} />
         </div>
       </div>
     </dialog>

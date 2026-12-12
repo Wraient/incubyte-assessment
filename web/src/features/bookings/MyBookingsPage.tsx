@@ -2,12 +2,13 @@ import { useEffect, useState } from "react";
 import { Link, Navigate, useLocation, useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft, CalendarDays, CheckCircle2, ChevronRight, MapPin, Printer } from "lucide-react";
+import { EventDetails } from "../../components/EventDetails";
 import { ShareEvent } from "../../components/ShareEvent";
 import { EmptyState, ErrorBanner, LoadingState } from "../../components/ui";
 import { api, errorMessage, type BookingItem } from "../../lib/api-client";
 import { useAuth } from "../../lib/auth-store";
 import { artwork, formatMoney, formatDateTime, when } from "../../lib/format";
-import { mine, updateTicket } from "../../lib/queries";
+import { catalogue, mine, updateTicket } from "../../lib/queries";
 
 export function MyBookingsPage() {
   const { user } = useAuth(),
@@ -23,8 +24,16 @@ export function MyBookingsPage() {
     enabled: !!user,
     refetchOnMount: ticketId && location.state?.purchased ? false : true,
   });
+  const { data: catalogueEvents = [] } = useQuery({
+    ...catalogue,
+    enabled: !!user,
+    refetchOnMount: false,
+  });
   if (!user) return <Navigate replace to="/login" state={{ returnTo: location.pathname }} />;
   const selected = data.find((b) => b.id === ticketId);
+  const fullEvent = selected
+    ? catalogueEvents.find((e) => e.id === selected.eventId)
+    : undefined;
   return (
     <section className="wallet wrap">
       {ticketId ? (
@@ -46,7 +55,7 @@ export function MyBookingsPage() {
       {isPending ? (
         <LoadingState label="Loading tickets…" />
       ) : selected ? (
-        <Ticket key={selected.id} userId={user.id} booking={selected} />
+        <Ticket key={selected.id} userId={user.id} booking={selected} event={fullEvent} />
       ) : ticketId || !data.length ? (
         !error && (
           <EmptyState>
@@ -59,7 +68,7 @@ export function MyBookingsPage() {
       ) : (
         data.map((b) => (
           <Link className="stub" key={b.id} to={"/my-bookings/" + b.id}>
-            <img src={artwork(b.event?.name ?? "")} alt="" />
+            <img loading="lazy" decoding="async" src={artwork(b.event?.name ?? "")} alt="" />
             <div>
               <h3>{b.event?.name}</h3>
               <p>{b.event && when(b.event.startsAt)}</p>
@@ -78,7 +87,15 @@ export function MyBookingsPage() {
   );
 }
 
-function Ticket({ booking: b, userId }: { booking: BookingItem; userId: string }) {
+function Ticket({
+  booking: b,
+  userId,
+  event,
+}: {
+  booking: BookingItem;
+  userId: string;
+  event?: import("../../lib/api-client").EventItem;
+}) {
   const [confirm, setConfirm] = useState(false),
     [busy, setBusy] = useState(false),
     [error, setError] = useState<string | null>(null);
@@ -169,6 +186,7 @@ function Ticket({ booking: b, userId }: { booking: BookingItem; userId: string }
             Cancel booking
           </button>
         ))}
+      {event && <EventDetails event={event} />}
     </div>
   );
 }

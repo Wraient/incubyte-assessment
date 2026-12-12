@@ -17,7 +17,10 @@ import { errorMessage, type EventItem } from "../../lib/api-client";
 import { artwork, when, formatMoney } from "../../lib/format";
 import { catalogue, updateTicket } from "../../lib/queries";
 import { useAuth } from "../../lib/auth-store";
-import { BookingDialog } from "./BookingDialog";
+import { lazy, Suspense } from "react";
+const BookingDialog = lazy(() =>
+  import("./BookingDialog").then((m) => ({ default: m.BookingDialog })),
+);
 
 const blank = { venue: "", category: "", from: "", to: "", min: "", max: "" };
 export function EventsPage() {
@@ -218,7 +221,7 @@ export function EventsPage() {
                     onClick={() => open(e)}
                   >
                     <div className="poster">
-                      <img alt="" src={artwork(e.name, e.category)} />
+                      <img alt="" loading="lazy" decoding="async" src={artwork(e.name, e.category)} />
                       <time>
                         {date.toLocaleString("en-US", { month: "short" })}
                         <b>{date.getDate()}</b>
@@ -236,6 +239,7 @@ export function EventsPage() {
         </div>
       )}
       {selected && (
+        <Suspense fallback={null}>
         <BookingDialog
           key={selected.id}
           event={selected}
@@ -256,6 +260,7 @@ export function EventsPage() {
             navigate("/my-bookings/" + ticket.id, { replace: true, state: { purchased: true } });
           }}
         />
+        </Suspense>
       )}
     </section>
   );
