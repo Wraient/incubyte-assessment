@@ -416,6 +416,19 @@ dialog {
   max-height: 94dvh;
   border-radius: 22px;
   animation: enter 0.26s;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+dialog::-webkit-scrollbar {
+  display: none;
+}
+@media (min-width: 960px) {
+  dialog {
+    width: min(580px, 94vw);
+  }
+  dialog .cover {
+    height: clamp(180px, 30vh, 300px);
+  }
 }
 dialog::backdrop {
   background: #11110fb0;
