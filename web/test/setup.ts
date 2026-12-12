@@ -40,3 +40,4 @@ Object.defineProperty(window, "localStorage", {
   value: new MemoryStorage(),
   configurable: true,
 });
+window.scrollTo = () => {};
