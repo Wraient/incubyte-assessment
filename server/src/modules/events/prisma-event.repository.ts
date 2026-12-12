@@ -125,7 +125,7 @@ export class PrismaEventRepository implements EventRepository {
             capacity: input.capacity,
             seatsAvailable: input.seatsAvailable,
             description: input.description,
-            agenda: input.agenda ?? undefined,
+            agenda: input.agenda as unknown as Prisma.InputJsonValue,
             terms: input.terms,
             createdById: input.createdById,
           },
@@ -190,7 +190,7 @@ export class PrismaEventRepository implements EventRepository {
             seatsAvailable: current.seatsAvailable,
             priceCents: current.priceCents,
           },
-          data: patch,
+          data: patch as unknown as Prisma.EventUpdateManyMutationInput,
         });
         if (updatedRow.count === 0) {
           throw new AppError(
