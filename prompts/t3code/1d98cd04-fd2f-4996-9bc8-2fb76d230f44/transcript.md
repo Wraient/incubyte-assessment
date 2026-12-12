@@ -1088,3 +1088,94 @@ All four diagrams render. Next is the `prompts/` index, then the final export.
 
 Now the session export. First I'm checking which personal details appear in the logs.
 
+---
+
+### assistant · 2026-12-12T17:26:04.171Z
+
+The redaction pass over the logs is still running in the background. I'll check the results and commit once it finishes.
+
+---
+
+### user · 2026-12-12T17:34:33.221Z
+
+Background command "cd /home/wraient/Projects/incubyte-assessment; SP=/tmp/claude-1000/-home-wraient-Projects-incubyte-assessment/fd691d8b-f01a-4a62-a3ee-62d884221687/scratchpad; rm -rf prompts/t3code; cp -r $SP/t3out prompts/t3code; cp /home/wraient/.local/share/muse/sessions/2026/12/12/01a26730-3a15-7000-82d1-aa450a2c2c93/session.jsonl prompts/2026-12-12-muse-ember-continuation-session.jsonl; cp /home/wraient/.claude/projects/-home-wraient-Projects-incubyte-assessment/fd691d8b-f01a-4a62-a3ee-62d884221687.jsonl prompts/2026-12-12-claude-code-continuation-session.jsonl; python3 - <<'EOF'
+import re, glob
+pat = re.compile(rb"[A-Za-z0-9._%+-]*(rushikeshwastaken|wraient\.911|drharshadsangle)@gmail\.com", re.I)
+total=0
+for f in glob.glob('prompts/**/*', recursive=True):
+    if not (f.endswith('.jsonl') or f.endswith('.md') or f.endswith('.json')): continue
+    b=open(f,'rb').read(); nb,n=pat.subn(b"[redacted-email]", b)
+    if n: open(f,'wb').write(nb); total+=n; print(n, f)
+print("total", total)
+EOF
+grep -rhoiE "(rushikeshwastaken|wraient\.911|drharshadsangle)@gmail" prompts | wc -l; du -sh prompts; find prompts -size +40M; ls -la prompts" completed (exit code 0)
+
+---
+
+### assistant · 2026-12-12T17:37:01.095Z
+
+All 78 email matches are redacted. The folder is 74 MB in total, with no file over 18 MB. Checking that every log line still parses and that no secrets are present, then committing.
+
+---
+
+### assistant · 2026-12-12T17:37:16.046Z
+
+My redaction swallowed the `n` in two `\n` escapes, and real secret values now show up in the logs, so I'm tracing where they come from.
+
+
+
+---
+
+### assistant · 2026-12-12T17:37:30.948Z
+
+Three sub-agent reviewer threads read the real `.env` file during the slice 4 and 5 reviews, so the production database password and app secrets are in their logs. Nothing has been committed or pushed, and I'm rebuilding the copies from the original sources with redaction that removes those values.
+
+
+
+---
+
+### assistant · 2026-12-12T17:38:10.024Z
+
+The four `sk-` matches turned out to be false positives inside encrypted reasoning text, and every check now passes (no secrets or personal emails left, all log lines parse, 74 MB total). I'm committing the changes next.
+
+
+
+---
+
+### assistant · 2026-12-12T17:38:19.257Z
+
+Everything you asked for is done and committed locally, three commits ahead of GitHub. Nothing is pushed yet. Before you push: three AI reviewer sub-agents read the real `.env` file during the build. That put the production secrets in their logs and sent them to the model providers. The repo copies are redacted, but the secrets themselves should be rotated.
+
+**What was done**
+
+| Item | Result |
+|---|---|
+| T3 Code export | Both threads are in `prompts/t3code/`, plus 19 sub-agent threads they started (mostly the per-slice reviews). Each thread has a raw `.jsonl` file and a readable `transcript.md`. T3 Code has no export command, so I read them from its local database without modifying it. |
+| Other session logs | The Muse log for the continuation thread now runs through deployment, and this Claude Code session is added. Personal emails are replaced with `[redacted-email]`. |
+| Size | `prompts/` is 74 MB in total and the largest file is 17.6 MB. That's under GitHub's 50 MB warning and 100 MB limit. Every line of every log still parses as JSON. |
+| Screenshots | New desktop and mobile shots of events, booking dialog, ticket, My tickets, login with the password shown, and the logout confirmation, side by side in the README. |
+| Tests | 3 new web tests: show-password, "Stay logged in" keeps the session, "Log out" clears it. Totals are now 69 server tests and 10 web tests, all passing. |
+| Test report | Regenerated from a fresh run on a clean Postgres: 79% server line coverage, 91% excluding startup scripts. |
+| README | Rewritten to be easier to follow, with four Mermaid diagrams: hosting, the booking flow step by step, backend layers, and the data model. All four render with Mermaid 11. It also explains why browsing events is public, and "My AI Usage" now covers every tool. |
+| Clean-up | The `cloudflare/` folder is removed and the `incubyte-proxy` Worker is deleted. `incubyte.wraient.com` and `wraient.com` still return 200. |
+
+**About the secrets:**
+- **What was exposed:** the Neon database password, `JWT_SECRET`, `BOOKING_SIGNING_SECRET` and the admin password.
+- **Where they are now:** I replaced them with `[redacted-…]` in the repo copies and checked that none of the real values remain. The original sessions in T3 Code and on disk are unchanged.
+- **What to do:** rotate them, starting with the Neon password, because it gives access to the database.
+- **One catch:** changing `BOOKING_SIGNING_SECRET` will make existing bookings fail signature verification, unless the code supports more than one key version (bookings store a key version). I haven't checked whether it does.
+
+**Small notes:**
+- In the docs commit, I removed the `cloudflare/` folder rather than in its own commit as planned.
+- The Claude Code log is a snapshot from just before that commit, so it doesn't include the last few minutes of this session. If you want the copy to be complete, I can refresh it right before pushing.
+
+Should I refresh that log and push? Pushing also triggers a Vercel redeploy, which only changes docs and tests.
+
+---
+
+### user · 2026-12-12T17:46:37.785Z
+
+[Assistant quote](t3-citation://v1/41cf217b-bf01-49c9-9f83-9b259b6fb325/1d98cd04-fd2f-4996-9bc8-2fb76d230f44/message%3Aprovider%3AclaudeAgent%3Anative-item%3Amsg_011ChxEpExV4p5vRejZ5kiFz%253Atext%253A0?text=What+to+do%3A+rotate+them%2C+starting+with+the+Neon+password%2C+because+it+gives+access+to+the+database.%0A%0A%0AOne+catch%3A+changing+BOOKING_SIGNING_SECRET+will+make+existing+bookings+fail+signature+verification%2C+unless+the+code+supports+more+than+one+key+version+%28bookings+store+a+key+version%29.+I+haven%27t+checked+whether+it+does.&start=2173&end=2489&prefix=Code+and+on+disk+are+unchanged.+&suffix=+Small+notes%3A+In+the+docs+commit&comment=dw+its+not+exposed+publicily+yet+so+its+fine.+this+is+a+demo+not+a+prod+system.) 
+
+refresh and push. and make sure we're ready to submit.
+
