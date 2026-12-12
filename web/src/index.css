@@ -1028,3 +1028,48 @@ code {
     padding-top: 4px;
   }
 }
+
+.passwordField {
+  position: relative;
+  display: block;
+}
+.passwordField input {
+  width: 100%;
+  padding-right: 48px;
+}
+.auth .passwordField .peek {
+  position: absolute;
+  right: 6px;
+  top: calc(50% + 3px);
+  transform: translateY(-50%);
+  padding: 8px;
+  border-radius: 8px;
+  color: #6b6a64;
+  background: none;
+  display: grid;
+  place-items: center;
+}
+.auth .passwordField .peek:hover {
+  color: #171715;
+  background: #f0efe9;
+}
+dialog.confirmDialog {
+  width: min(400px, 92vw);
+  padding: 28px;
+  text-align: left;
+}
+.confirmDialog h2 {
+  font-size: 22px;
+  font-weight: 800;
+  margin: 0 0 8px;
+}
+.confirmDialog p {
+  color: #55534c;
+  margin: 0 0 22px;
+  line-height: 1.5;
+}
+.confirmActions {
+  display: flex;
+  gap: 10px;
+  justify-content: flex-end;
+}

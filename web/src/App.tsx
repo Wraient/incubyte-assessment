@@ -8,7 +8,7 @@ import {
   useNavigate,
 } from "react-router-dom";
 import { Heart, LogOut, Search, Ticket, X } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { lazy, Suspense } from "react";
 import { EventsPage } from "./features/events/EventsPage";
 const AuthPage = lazy(() =>
@@ -18,7 +18,9 @@ const AdminPage = lazy(() =>
   import("./features/admin/AdminPage").then((m) => ({ default: m.AdminPage })),
 );
 const MyBookingsPage = lazy(() =>
-  import("./features/bookings/MyBookingsPage").then((m) => ({ default: m.MyBookingsPage })),
+  import("./features/bookings/MyBookingsPage").then((m) => ({
+    default: m.MyBookingsPage,
+  })),
 );
 import { useAuth } from "./lib/auth-store";
 import { cache, mine } from "./lib/queries";
@@ -29,6 +31,7 @@ function Header() {
     location = useLocation();
   const q = new URLSearchParams(location.search).get("q") ?? "";
   const [term, setTerm] = useState(q);
+  const [confirmLogout, setConfirmLogout] = useState(false);
   useEffect(() => setTerm(q), [q]);
   const saved = location.pathname === "/saved";
   useEffect(() => {
@@ -61,9 +64,14 @@ function Header() {
             value={term}
             onChange={(e) => {
               setTerm(e.target.value);
-              navigate(e.target.value ? "/?q=" + encodeURIComponent(e.target.value) : "/", {
-                replace: !!q,
-              });
+              navigate(
+                e.target.value
+                  ? "/?q=" + encodeURIComponent(e.target.value)
+                  : "/",
+                {
+                  replace: !!q,
+                },
+              );
             }}
           />
           {q && (
@@ -73,13 +81,19 @@ function Header() {
           )}
         </div>
         <nav>
-          <Link aria-label="Saved events" title="Saved events" to={saved ? "/" : "/saved"}>
+          <Link
+            aria-label="Saved events"
+            title="Saved events"
+            to={saved ? "/" : "/saved"}
+          >
             <Heart size={21} fill={saved ? "#ff472e" : "none"} />
           </Link>
           <Link
             to="/my-bookings"
             aria-label="My tickets"
-            onPointerEnter={() => auth.user && void cache.prefetchQuery(mine(auth.user.id))}
+            onPointerEnter={() =>
+              auth.user && void cache.prefetchQuery(mine(auth.user.id))
+            }
           >
             <Ticket size={21} />
             <span>My tickets</span>
@@ -89,10 +103,7 @@ function Header() {
             <button
               title={auth.user.email}
               aria-label="Log out"
-              onClick={() => {
-                auth.logout();
-                navigate("/");
-              }}
+              onClick={() => setConfirmLogout(true)}
             >
               <LogOut size={20} />
             </button>
@@ -103,7 +114,56 @@ function Header() {
           )}
         </nav>
       </div>
+      {confirmLogout && (
+        <LogoutDialog
+          onCancel={() => setConfirmLogout(false)}
+          onConfirm={() => {
+            setConfirmLogout(false);
+            auth.logout();
+            navigate("/");
+          }}
+        />
+      )}
     </header>
+  );
+}
+function LogoutDialog({
+  onCancel,
+  onConfirm,
+}: {
+  onCancel: () => void;
+  onConfirm: () => void;
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const dialog = ref.current!;
+    dialog.showModal?.();
+    return () => dialog.close?.();
+  }, []);
+  return (
+    <dialog
+      ref={ref}
+      className="confirmDialog"
+      aria-labelledby="logoutTitle"
+      onCancel={(e) => {
+        e.preventDefault();
+        onCancel();
+      }}
+      onClick={(e) => {
+        if (e.target === ref.current) onCancel();
+      }}
+    >
+      <h2 id="logoutTitle">Log out?</h2>
+      <p>You will need to log in again to book or see your tickets.</p>
+      <div className="confirmActions">
+        <button className="outlineBtn" autoFocus onClick={onCancel}>
+          Stay logged in
+        </button>
+        <button className="solid" onClick={onConfirm}>
+          Log out
+        </button>
+      </div>
+    </dialog>
   );
 }
 export default function App() {
@@ -112,17 +172,23 @@ export default function App() {
       <Header />
       <main>
         <Suspense fallback={<div className="wrap" aria-busy="true" />}>
-        <Routes>
-          {["/", "/saved", "/events/:eventId"].map((path) => (
-            <Route key={path} path={path} element={<EventsPage />} />
-          ))}
-          <Route element={<AuthPage mode="login" />} path="/login" />
-          <Route element={<AuthPage mode="register" />} path="/register" />
-          <Route element={<MyBookingsPage key="list" />} path="/my-bookings" />
-          <Route element={<MyBookingsPage key="detail" />} path="/my-bookings/:ticketId" />
-          <Route element={<AdminPage />} path="/admin" />
-          <Route element={<Navigate replace to="/" />} path="*" />
-        </Routes>
+          <Routes>
+            {["/", "/saved", "/events/:eventId"].map((path) => (
+              <Route key={path} path={path} element={<EventsPage />} />
+            ))}
+            <Route element={<AuthPage mode="login" />} path="/login" />
+            <Route element={<AuthPage mode="register" />} path="/register" />
+            <Route
+              element={<MyBookingsPage key="list" />}
+              path="/my-bookings"
+            />
+            <Route
+              element={<MyBookingsPage key="detail" />}
+              path="/my-bookings/:ticketId"
+            />
+            <Route element={<AdminPage />} path="/admin" />
+            <Route element={<Navigate replace to="/" />} path="*" />
+          </Routes>
         </Suspense>
       </main>
     </BrowserRouter>
