@@ -1,9 +1,10 @@
 import { useState } from "react";
 import { Check, Share2 } from "lucide-react";
+import { basePath } from "../lib/api-client";
 
 export function ShareEvent({ name, id }: { name: string; id: string }) {
   const [copied, setCopied] = useState(false);
-  const url = location.origin + "/events/" + id;
+  const url = location.origin + basePath + "/events/" + id;
   async function share() {
     try {
       if (navigator.share) {

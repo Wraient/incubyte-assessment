@@ -5,7 +5,7 @@ for the Incubyte Software Craftsperson assessment: JWT auth, searchable
 events, atomic booking under concurrency, cancellable bookings, admin
 event management, and an auditable price history.
 
-**Live demo:** https://incubyte-assessment-rushikeshwastaken-7067s-projects.vercel.app
+**Live demo:** https://wraient.com/incubyte
 
 Throwaway demo account (register your own instead if you prefer):
 `demo-reviewer@example.com` / `DemoPass123!` — it owns one demo booking.

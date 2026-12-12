@@ -79,6 +79,9 @@ export class ApiError extends Error {
   }
 }
 
+export const basePath =
+  import.meta.env.BASE_URL === "/" ? "" : import.meta.env.BASE_URL.replace(/\/$/, "");
+
 let tokenProvider: () => string | null = () => null;
 
 export function setTokenProvider(provider: () => string | null): void {
@@ -93,7 +96,7 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const token = tokenProvider();
   if (token) headers.authorization = `Bearer ${token}`;
 
-  const res = await fetch(path, { ...init, headers });
+  const res = await fetch(basePath + path, { ...init, headers });
   if (!res.ok) {
     const body = (await res.json().catch(() => null)) as {
       error?: { code?: string; message?: string };

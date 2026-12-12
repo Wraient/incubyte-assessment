@@ -6,7 +6,8 @@ import App from "./App";
 import "./index.css";
 import { AuthProvider } from "./lib/auth-store";
 
-if (location.pathname === "/" || location.pathname.startsWith("/events/"))
+const relPath = location.pathname.replace(/^\/incubyte(?=\/|$)/, "");
+if (relPath === "/" || relPath.startsWith("/events/"))
   void cache.prefetchQuery(catalogue);
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

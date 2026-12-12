@@ -11,11 +11,12 @@ export function formatDateTime(iso: string): string {
 
 export function artwork(name: string, category = "") {
   const subject = (name + " " + category).toLowerCase();
-  if (/jazz|music|concert/.test(subject)) return "/music.webp";
-  if (/market|food/.test(subject)) return "/photo0.webp";
-  if (/film|movie|cinema/.test(subject)) return "/photo2.webp";
-  if (/workshop|ai\b/.test(subject)) return "/photo1.webp";
-  return "/photo3.webp";
+  const base = import.meta.env.BASE_URL;
+  if (/jazz|music|concert/.test(subject)) return `${base}music.webp`;
+  if (/market|food/.test(subject)) return `${base}photo0.webp`;
+  if (/film|movie|cinema/.test(subject)) return `${base}photo2.webp`;
+  if (/workshop|ai\b/.test(subject)) return `${base}photo1.webp`;
+  return `${base}photo3.webp`;
 }
 export function when(iso: string) {
   const date = new Date(iso);

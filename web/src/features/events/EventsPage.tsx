@@ -103,7 +103,7 @@ export function EventsPage() {
       {isPending && <div className="hero skeleton" aria-label="Loading events" role="status" />}
       {hero && (
         <div
-          className={"hero " + (artwork(hero.name, hero.category) === "/music.webp" ? "jazz" : "")}
+          className={"hero " + (artwork(hero.name, hero.category).endsWith("music.webp") ? "jazz" : "")}
         >
           <img key={hero.id} src={artwork(hero.name, hero.category)} alt="" />
           <div className="copy" key={"copy" + hero.id}>

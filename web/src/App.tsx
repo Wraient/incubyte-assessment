@@ -108,7 +108,7 @@ function Header() {
 }
 export default function App() {
   return (
-    <BrowserRouter>
+    <BrowserRouter basename={import.meta.env.BASE_URL}>
       <Header />
       <main>
         <Suspense fallback={<div className="wrap" aria-busy="true" />}>
