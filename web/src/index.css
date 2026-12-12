@@ -889,6 +889,7 @@ code {
 }
 .eventDetails h3 {
   font-size: 19px;
+  font-weight: 750;
   margin: 0 0 12px;
   letter-spacing: -0.01em;
 }
@@ -907,17 +908,18 @@ code {
 .agenda:before {
   content: "";
   position: absolute;
-  left: 62px;
-  top: 8px;
-  bottom: 8px;
+  left: 71px;
+  top: 14px;
+  bottom: 14px;
   width: 2px;
   background: #e4e1d8;
 }
 .agenda li {
-  display: flex;
+  display: grid;
+  grid-template-columns: 52px 1fr;
+  column-gap: 40px;
   align-items: baseline;
-  gap: 18px;
-  padding: 7px 0;
+  padding: 8px 0;
   position: relative;
   opacity: 0;
   transform: translateX(10px);
@@ -928,8 +930,8 @@ code {
 .agenda li:before {
   content: "";
   position: absolute;
-  left: 58px;
-  top: 13px;
+  left: 67px;
+  top: 14px;
   width: 10px;
   height: 10px;
   border-radius: 50%;
@@ -937,7 +939,14 @@ code {
   box-shadow: 0 0 0 3px #fff;
 }
 .agenda time {
-  min-width: 48px;
+  position: static;
+  display: block;
+  background: none;
+  padding: 0;
+  border-radius: 0;
+  text-transform: none;
+  line-height: inherit;
+  font-size: 15px;
   text-align: right;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
@@ -946,6 +955,7 @@ code {
 .agenda span {
   color: #45433d;
   font-size: 15.5px;
+  line-height: 1.45;
 }
 .reveal {
   opacity: 0;
@@ -968,5 +978,40 @@ code {
     opacity: 1;
     transform: none;
     transition: none;
+  }
+}
+
+.ticket .cover {
+  object-position: center 30%;
+}
+.wallet:has(.ticketPage) .back {
+  width: min(100%, 640px);
+  margin-inline: auto;
+}
+@media (min-width: 960px) {
+  .ticketPage {
+    width: min(100%, 1060px);
+    display: grid;
+    grid-template-columns: 440px minmax(0, 1fr);
+    gap: 64px;
+    align-items: start;
+  }
+  .wallet:has(.ticketPage) {
+    max-width: 1060px;
+  }
+  .wallet:has(.ticketPage) .back {
+    width: min(100%, 1060px);
+    margin-inline: auto;
+  }
+  .ticketCol {
+    position: sticky;
+    top: 24px;
+  }
+  .ticketPage .eventDetails {
+    margin-top: 0;
+  }
+  .ticketPage .eventDetails section:first-child {
+    border-top: 0;
+    padding-top: 4px;
   }
 }
