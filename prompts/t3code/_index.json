@@ -1,0 +1,182 @@
+[
+ [
+  "74841427-ffd9-4493-a16c-ddae3a0d9a22",
+  "74841427-ffd9-4493-a16c-ddae3a0d9a22",
+  "Incubyte Ticket Booking Assessment",
+  "muse",
+  "2026-12-11T19:21:30.801Z",
+  "74841427-ffd9-4493-a16c-ddae3a0d9a22/74841427-ffd9-4493-a16c-ddae3a0d9a22.jsonl",
+  3503459
+ ],
+ [
+  "74841427-ffd9-4493-a16c-ddae3a0d9a22",
+  "thread:delegated-task:command%3Amcp%3A6df7f299-def6-4111-b6b0-44e11f01402c%3Adelegate-task%3Aslice2-council-deepseek-1",
+  "Act as the review sub-agent for this task.",
+  "opencode",
+  "2026-12-11T21:31:42.769Z",
+  "74841427-ffd9-4493-a16c-ddae3a0d9a22/child-slice2-council-deepseek-1.jsonl",
+  18190
+ ],
+ [
+  "74841427-ffd9-4493-a16c-ddae3a0d9a22",
+  "thread:delegated-task:command%3Amcp%3A6df7f299-def6-4111-b6b0-44e11f01402c%3Adelegate-task%3Aslice2-council-muse-1",
+  "Act as the review sub-agent for this task.",
+  "opencode",
+  "2026-12-11T21:31:43.069Z",
+  "74841427-ffd9-4493-a16c-ddae3a0d9a22/child-slice2-council-muse-1.jsonl",
+  18684
+ ],
+ [
+  "74841427-ffd9-4493-a16c-ddae3a0d9a22",
+  "thread:delegated-task:command%3Amcp%3A6df7f299-def6-4111-b6b0-44e11f01402c%3Adelegate-task%3Aslice2-council-deepseek-2",
+  "Act as the review sub-agent for this task.",
+  "opencode",
+  "2026-12-11T21:32:08.658Z",
+  "74841427-ffd9-4493-a16c-ddae3a0d9a22/child-slice2-council-deepseek-2.jsonl",
+  18136
+ ],
+ [
+  "74841427-ffd9-4493-a16c-ddae3a0d9a22",
+  "thread:delegated-task:command%3Amcp%3A6df7f299-def6-4111-b6b0-44e11f01402c%3Adelegate-task%3Aslice2-council-deepseek-3",
+  "Act as the review sub-agent for this task.",
+  "opencode",
+  "2026-12-11T21:32:32.178Z",
+  "74841427-ffd9-4493-a16c-ddae3a0d9a22/child-slice2-council-deepseek-3.jsonl",
+  18127
+ ],
+ [
+  "74841427-ffd9-4493-a16c-ddae3a0d9a22",
+  "thread:delegated-task:command%3Amcp%3A6df7f299-def6-4111-b6b0-44e11f01402c%3Adelegate-task%3Aslice2-council-deepseek-4",
+  "Act as the review sub-agent for this task.",
+  "opencode",
+  "2026-12-11T21:32:58.915Z",
+  "74841427-ffd9-4493-a16c-ddae3a0d9a22/child-slice2-council-deepseek-4.jsonl",
+  18105
+ ],
+ [
+  "74841427-ffd9-4493-a16c-ddae3a0d9a22",
+  "thread:delegated-task:command%3Amcp%3A6df7f299-def6-4111-b6b0-44e11f01402c%3Adelegate-task%3Aslice2-council-deepseek-5",
+  "Act as the review sub-agent for this task.",
+  "opencode",
+  "2026-12-11T21:33:27.832Z",
+  "74841427-ffd9-4493-a16c-ddae3a0d9a22/child-slice2-council-deepseek-5.jsonl",
+  383329
+ ],
+ [
+  "74841427-ffd9-4493-a16c-ddae3a0d9a22",
+  "thread:delegated-task:command%3Amcp%3A6df7f299-def6-4111-b6b0-44e11f01402c%3Adelegate-task%3Aslice2-council-muse-2",
+  "Act as the review sub-agent for this task.",
+  "opencode",
+  "2026-12-11T21:33:39.558Z",
+  "74841427-ffd9-4493-a16c-ddae3a0d9a22/child-slice2-council-muse-2.jsonl",
+  414301
+ ],
+ [
+  "74841427-ffd9-4493-a16c-ddae3a0d9a22",
+  "thread:delegated-task:command%3Amcp%3A6df7f299-def6-4111-b6b0-44e11f01402c%3Adelegate-task%3Aslice3-council-deepseek-1",
+  "Act as the review sub-agent for this task.",
+  "opencode",
+  "2026-12-11T21:38:50.810Z",
+  "74841427-ffd9-4493-a16c-ddae3a0d9a22/child-slice3-council-deepseek-1.jsonl",
+  373471
+ ],
+ [
+  "74841427-ffd9-4493-a16c-ddae3a0d9a22",
+  "thread:delegated-task:command%3Amcp%3A6df7f299-def6-4111-b6b0-44e11f01402c%3Adelegate-task%3Aslice3-council-muse-1",
+  "Act as the review sub-agent for this task.",
+  "opencode",
+  "2026-12-11T21:38:51.009Z",
+  "74841427-ffd9-4493-a16c-ddae3a0d9a22/child-slice3-council-muse-1.jsonl",
+  269059
+ ],
+ [
+  "74841427-ffd9-4493-a16c-ddae3a0d9a22",
+  "thread:delegated-task:command%3Amcp%3A6df7f299-def6-4111-b6b0-44e11f01402c%3Adelegate-task%3Aslice4-council-deepseek-1",
+  "Act as the review sub-agent for this task.",
+  "opencode",
+  "2026-12-11T21:48:01.681Z",
+  "74841427-ffd9-4493-a16c-ddae3a0d9a22/child-slice4-council-deepseek-1.jsonl",
+  560387
+ ],
+ [
+  "74841427-ffd9-4493-a16c-ddae3a0d9a22",
+  "thread:delegated-task:command%3Amcp%3A6df7f299-def6-4111-b6b0-44e11f01402c%3Adelegate-task%3Aslice4-council-muse-1",
+  "Act as the review sub-agent for this task.",
+  "opencode",
+  "2026-12-11T21:48:01.830Z",
+  "74841427-ffd9-4493-a16c-ddae3a0d9a22/child-slice4-council-muse-1.jsonl",
+  316177
+ ],
+ [
+  "74841427-ffd9-4493-a16c-ddae3a0d9a22",
+  "thread:delegated-task:command%3Amcp%3A6df7f299-def6-4111-b6b0-44e11f01402c%3Adelegate-task%3Aslice4-council-ember-1",
+  "Act as the review sub-agent for this task.",
+  "muse",
+  "2026-12-11T21:48:02.031Z",
+  "74841427-ffd9-4493-a16c-ddae3a0d9a22/child-slice4-council-ember-1.jsonl",
+  437096
+ ],
+ [
+  "74841427-ffd9-4493-a16c-ddae3a0d9a22",
+  "thread:delegated-task:command%3Amcp%3A6df7f299-def6-4111-b6b0-44e11f01402c%3Adelegate-task%3Aslice5-council-deepseek-1",
+  "Act as the review sub-agent for this task.",
+  "opencode",
+  "2026-12-11T21:49:37.027Z",
+  "74841427-ffd9-4493-a16c-ddae3a0d9a22/child-slice5-council-deepseek-1.jsonl",
+  382608
+ ],
+ [
+  "74841427-ffd9-4493-a16c-ddae3a0d9a22",
+  "thread:delegated-task:command%3Amcp%3A6df7f299-def6-4111-b6b0-44e11f01402c%3Adelegate-task%3Aslice5-council-muse-1",
+  "Act as the review sub-agent for this task.",
+  "opencode",
+  "2026-12-11T21:49:37.240Z",
+  "74841427-ffd9-4493-a16c-ddae3a0d9a22/child-slice5-council-muse-1.jsonl",
+  299802
+ ],
+ [
+  "74841427-ffd9-4493-a16c-ddae3a0d9a22",
+  "thread:delegated-task:command%3Amcp%3A6df7f299-def6-4111-b6b0-44e11f01402c%3Adelegate-task%3Aslice6-council-deepseek-1",
+  "Act as the review sub-agent for this task.",
+  "opencode",
+  "2026-12-11T22:01:15.360Z",
+  "74841427-ffd9-4493-a16c-ddae3a0d9a22/child-slice6-council-deepseek-1.jsonl",
+  427865
+ ],
+ [
+  "74841427-ffd9-4493-a16c-ddae3a0d9a22",
+  "thread:delegated-task:command%3Amcp%3A6df7f299-def6-4111-b6b0-44e11f01402c%3Adelegate-task%3Aslice6-council-muse-1",
+  "Act as the review sub-agent for this task.",
+  "opencode",
+  "2026-12-11T22:01:15.510Z",
+  "74841427-ffd9-4493-a16c-ddae3a0d9a22/child-slice6-council-muse-1.jsonl",
+  268761
+ ],
+ [
+  "1d98cd04-fd2f-4996-9bc8-2fb76d230f44",
+  "1d98cd04-fd2f-4996-9bc8-2fb76d230f44",
+  "Continue Unidentified T3 Thread",
+  "claudeAgent",
+  "2026-12-11T22:19:03.192Z",
+  "1d98cd04-fd2f-4996-9bc8-2fb76d230f44/1d98cd04-fd2f-4996-9bc8-2fb76d230f44.jsonl",
+  7095752
+ ],
+ [
+  "1d98cd04-fd2f-4996-9bc8-2fb76d230f44",
+  "thread:delegated-task:command%3Amcp%3A3d930bd9-4406-4eba-a5a6-784bb854f2df%3Adelegate-task%3Ac2851ad0-ca19-4d14-8fdd-cbc9cf84ad76",
+  "Optimize server/API database latency for this ticket app, server/ api.",
+  "antigravity",
+  "2026-12-12T06:44:53.561Z",
+  "1d98cd04-fd2f-4996-9bc8-2fb76d230f44/child-c2851ad0-ca19-4d14-8fdd-cbc9cf84ad76.jsonl",
+  19141
+ ],
+ [
+  "1d98cd04-fd2f-4996-9bc8-2fb76d230f44",
+  "thread:delegated-task:command%3Amcp%3A3d930bd9-4406-4eba-a5a6-784bb854f2df%3Adelegate-task%3Abfa85aac-fc60-4cf3-a11f-0318dc9b548b",
+  "Optimize server/API database latency, server/ api/ vercel.json only. .",
+  "muse",
+  "2026-12-12T06:46:48.678Z",
+  "1d98cd04-fd2f-4996-9bc8-2fb76d230f44/child-bfa85aac-fc60-4cf3-a11f-0318dc9b548b.jsonl",
+  416859
+ ]
+]
