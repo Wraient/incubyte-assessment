@@ -11,6 +11,7 @@ export default {
     }
     const path = url.pathname.slice("/incubyte".length) || "/";
     const headers = new Headers(request.headers);
+    headers.delete("host");
     headers.set("x-forwarded-host", url.host);
     headers.set("x-forwarded-proto", "https");
     const init = { method: request.method, headers, redirect: "manual" };
